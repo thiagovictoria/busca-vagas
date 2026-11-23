@@ -1,0 +1,68 @@
+name: Coleta Gupy
+
+# Seg-sex, 09:07 a 21:07 de Brasilia (UTC-3). GitHub usa UTC:
+#   12:07-23:07 UTC seg-sex  = 09:07-20:07 Brasilia
+#   00:07 UTC ter-sab        = 21:07 Brasilia do dia anterior (seg-sex)
+# Minuto 7 para fugir do pico do inicio da hora. O robo ignora horarios fora da faixa
+# e nao repete ciclo ja gravado.
+on:
+  schedule:
+    - cron: "7 12-23 * * 1-5"
+    - cron: "7 0 * * 2-6"
+  workflow_dispatch:
+    inputs:
+      ciclo:
+        description: 'Ciclo em Brasilia (AAAA-MM-DD HH:00). Vazio = hora atual'
+        required: false
+        default: ''
+      forcar:
+        description: 'Rodar mesmo fora do horario ou se o ciclo ja foi gravado'
+        type: boolean
+        default: false
+      varredura:
+        description: 'Forcar varredura completa'
+        type: boolean
+        default: false
+
+concurrency:
+  group: coleta-gupy
+  cancel-in-progress: false
+
+jobs:
+  coleta:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SUPABASE_URL: https://mjayohnvehotudjdmbwt.supabase.co
+      SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt
+
+      - name: Coletar vagas e gravar no Supabase
+        id: coleta
+        env:
+          CICLO: ${{ inputs.ciclo }}
+          FORCAR: ${{ inputs.forcar }}
+          VARREDURA: ${{ inputs.varredura }}
+        run: |
+          args=()
+          if [ -n "$CICLO" ]; then args+=(--ciclo "$CICLO"); fi
+          if [ "$FORCAR" = "true" ]; then args+=(--forcar); fi
+          if [ "$VARREDURA" = "true" ]; then args+=(--varredura); fi
+          python robo/coletar_vagas.py "${args[@]}"
+
+      - name: Guardar arquivos de saida do ciclo
+        if: always() && steps.coleta.outputs.rotulo != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: saida_${{ steps.coleta.outputs.rotulo }}
+          path: saida/*.json
+          retention-days: 30
+          if-no-files-found: ignore

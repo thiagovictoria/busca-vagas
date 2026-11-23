@@ -1,0 +1,29 @@
+# busca-vagas
+
+Robo que busca vagas na Gupy de hora em hora e grava no Supabase.
+
+```
+busca-vagas/
+├── robo/
+│   ├── coletar_vagas.py          coleta (roda no GitHub Actions)
+│   └── banco.py                  acesso ao Supabase e conversoes
+├── supabase/001_schema.sql       estrutura das tabelas
+├── .github/workflows/coleta.yml  agendamento: seg-sex, 09:07 a 21:07 (Brasilia)
+└── requirements.txt
+
+## Arquivos de saida de cada ciclo
+
+Cada execucao guarda 4 arquivos (todas, aprovadas, novas, relatorio) como anexo
+"saida_AAAAMMDD_HHMM", por 30 dias: aba Actions > Coleta Gupy > execucao > Artifacts.
+```
+
+## Segredos (Settings > Secrets and variables > Actions)
+
+- `SUPABASE_SECRET_KEY`: chave secreta do projeto Supabase `busca-vagas`.
+
+## Tabelas
+
+- `vagas`: preenchida pelo robo (inclui `nota_match` para o match com IA).
+- `candidaturas`: criada pelo robo com status `nova`; depois so o usuario altera.
+- `historico`: automatica, uma linha a cada mudanca de status (origem robo/usuario).
+- `execucoes`: um registro por ciclo, com o relatorio e o rastreio.
