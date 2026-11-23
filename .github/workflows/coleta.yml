@@ -4,7 +4,7 @@ name: Coleta Gupy
 #   12:07-23:07 UTC seg-sex  = 09:07-20:07 Brasilia
 #   00:07 UTC ter-sab        = 21:07 Brasilia do dia anterior (seg-sex)
 # Minuto 7 para fugir do pico do inicio da hora. O robo ignora horarios fora da faixa
-# e nao repete ciclo ja gravado.
+# e nao repete ciclo ja gravado. Disparo principal: despertador no Supabase (pg_cron).
 on:
   schedule:
     - cron: "7 12-23 * * 1-5"
