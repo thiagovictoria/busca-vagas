@@ -8,7 +8,7 @@ busca-vagas/
 │   ├── coletar_vagas.py          coleta (roda no GitHub Actions)
 │   ├── banco.py                  acesso ao Supabase e conversoes
 │   └── match.py                  nota de match (0-100) com IA (Gemini)
-├── perfil/perfil.md              perfil usado pela IA (editar e rodar "reavaliar_match")
+├── perfil/perfil.md              perfil usado pela IA (ao editar, aumente "Versao do perfil")
 ├── supabase/                     SQL: tabelas, despertador e colunas do match
 ├── .github/workflows/coleta.yml  coleta (disparada pelo despertador do Supabase)
 └── requirements.txt
@@ -30,3 +30,11 @@ Cada execucao guarda 4 arquivos (todas, aprovadas, novas, relatorio) como anexo
 - `candidaturas`: criada pelo robo com status `nova`; depois so o usuario altera.
 - `historico`: automatica, uma linha a cada mudanca de status (origem robo/usuario).
 - `execucoes`: um registro por ciclo, com o relatorio e o rastreio.
+
+## Match com IA
+
+- Cada vaga e avaliada uma unica vez (abertas ou encerradas). Mudancas no perfil ou nos
+  criterios valem so para as vagas novas; `match_perfil_versao` mostra a versao usada
+  (ex.: c1-p1-5d870795ed = criterios 1, perfil 1, codigo do conteudo do perfil).
+- Recomendacoes: candidatar, avaliar, pular, eliminado (requisito obrigatorio nao atendido,
+  salario abaixo do minimo ou local fora das preferencias).

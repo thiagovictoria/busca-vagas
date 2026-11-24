@@ -1,5 +1,8 @@
 # Perfil do candidato (usado pela IA para dar nota de match)
 
+Versao do perfil: 1 (24/11/2026)
+<!-- Ao editar este arquivo, aumente o numero acima (2, 3...). So as vagas NOVAS usam a versao nova. -->
+
 ## Resumo
 Economista (Ibmec-RJ, 2011) com experiência em análise de dados, BI, ETL, KPIs, dashboards,
 governança de dados, mapeamento de processos e automação. Conecta negócios, finanças e

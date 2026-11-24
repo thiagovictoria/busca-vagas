@@ -1,12 +1,15 @@
 """
 Match com IA: da uma nota de 0 a 100 para cada vaga, comparando com perfil/perfil.md.
 
-Quais vagas: passou_filtro = true, ainda abertas (encerrada_na_plataforma = false) e
-ainda nao avaliadas com a versao atual do perfil (match_perfil_versao).
-Com --reavaliar-todas, reavalia todas as vagas abertas.
+Quais vagas: todas as que AINDA NAO foram avaliadas (match_avaliado_em vazio), abertas ou ja
+encerradas. Cada vaga e avaliada UMA unica vez: mudar o perfil ou os criterios vale so para as
+vagas novas. A coluna match_perfil_versao mostra qual versao foi usada em cada avaliacao
+(ex.: c1-p1-5d870795ed = criterios 1, perfil 1, codigo do conteudo do perfil).
 
-A IA da uma nota por criterio; o codigo soma (0-100). Requisito eliminatorio
-(ou salario maximo informado abaixo do minimo do perfil) limita a nota a 40.
+- Vaga fora dos locais aceitos (passou_filtro = false): preenchida sem IA, nota 0, "eliminado".
+- Demais: a IA da uma nota por criterio; o codigo soma (0-100). Requisito eliminatorio
+  (ou salario maximo informado abaixo do minimo do perfil) limita a nota a 40 e a
+  recomendacao vira "eliminado".
 
 Grava na tabela vagas: nota_match, motivo_match, match_avaliado_em, match_criterios,
 match_pontos_fortes, match_lacunas, match_recomendacao, match_eliminatorio,
@@ -38,7 +41,7 @@ BASE_URL_PADRAO = "https://generativelanguage.googleapis.com/v1beta/openai"
 SALARIO_MINIMO = 6000
 TETO_ELIMINATORIO = 40
 MAX_VAGAS_POR_EXECUCAO = 40
-VERSAO_CRITERIOS = "v1"  # mude ao alterar os criterios abaixo: forca reavaliacao
+VERSAO_CRITERIOS = "1"  # aumente ao alterar os criterios/regras abaixo (vale so para vagas novas)
 
 CRITERIOS = {
     "tecnico": (35, "Ferramentas e competencias tecnicas exigidas x as do candidato"),
@@ -47,7 +50,7 @@ CRITERIOS = {
     "requisitos": (15, "Formacao, certificacoes, idiomas e requisitos obrigatorios"),
     "local": (10, "Local, modelo de trabalho (presencial/hibrido/remoto) e tipo de contrato"),
 }
-RECOMENDACOES = ("candidatar", "avaliar", "pular")
+RECOMENDACOES_IA = ("candidatar", "avaliar", "pular")
 TIPOS_CONTRATO = {"vacancy_type_effective": "CLT", "vacancy_legal_entity": "PJ"}
 
 INSTRUCOES = """Voce e um recrutador experiente no Brasil. Avalie o quanto a VAGA combina com o
@@ -145,12 +148,31 @@ def extrair_json(texto):
 # MONTAGEM E CALCULO
 # ==========================================
 def ler_perfil():
+    """Retorna (texto do perfil sem a linha de versao, numero da versao)."""
     with open(ARQUIVO_PERFIL, encoding="utf-8") as f:
-        return f.read()
+        bruto = f.read()
+    achou = re.search(r"Versao do perfil:\s*(\d+)", bruto)
+    numero = achou.group(1) if achou else "0"
+    texto = re.sub(r"\nVersao do perfil:.*\n(?:<!--.*?-->\n)?", "", bruto, count=1)
+    return texto, numero
 
 
-def versao_perfil(perfil):
-    return VERSAO_CRITERIOS + "-" + hashlib.sha256(perfil.encode("utf-8")).hexdigest()[:10]
+def versao_perfil(texto, numero):
+    codigo = hashlib.sha256(texto.encode("utf-8")).hexdigest()[:10]
+    return f"c{VERSAO_CRITERIOS}-p{numero}-{codigo}"
+
+
+def resultado_sem_ia_local(v):
+    local = ", ".join(x for x in (v.get("cidade"), v.get("estado")) if x) or "local nao informado"
+    return {
+        "nota_match": 0,
+        "motivo_match": f"Vaga fora dos locais aceitos (Rio de Janeiro, Curitiba, Belo Horizonte ou remoto): {local}.",
+        "match_criterios": {k: 0 for k in CRITERIOS},
+        "match_pontos_fortes": [],
+        "match_lacunas": [],
+        "match_recomendacao": "eliminado",
+        "match_eliminatorio": f"Local fora das preferencias ({local})",
+    }
 
 
 def montar_instrucoes(perfil):
@@ -198,10 +220,10 @@ def calcular(resposta, vaga):
         nota = min(nota, TETO_ELIMINATORIO)
 
     recomendacao = resposta.get("recomendacao")
-    if recomendacao not in RECOMENDACOES:
+    if recomendacao not in RECOMENDACOES_IA:
         recomendacao = "candidatar" if nota >= 70 else ("avaliar" if nota >= 50 else "pular")
-    if eliminatorio and recomendacao == "candidatar":
-        recomendacao = "avaliar"
+    if eliminatorio:
+        recomendacao = "eliminado"
 
     def lista(x):
         return [str(i)[:200] for i in (x or [])][:4] if isinstance(x, list) else []
@@ -221,23 +243,21 @@ def calcular(resposta, vaga):
 # PROGRAMA PRINCIPAL
 # ==========================================
 COLUNAS = ("chave_unica,titulo,empresa,descricao,cidade,estado,modalidade,tipo_contrato,"
-           "salario_label,salario_min,salario_max,senioridade_titulo,match_perfil_versao")
+           "salario_label,salario_min,salario_max,senioridade_titulo,passou_filtro")
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--reavaliar-todas", action="store_true", help="Reavalia todas as vagas abertas")
     parser.add_argument("--limite", type=int, default=MAX_VAGAS_POR_EXECUCAO)
     opcoes = parser.parse_args()
 
-    perfil = ler_perfil()
-    versao = versao_perfil(perfil)
+    perfil, numero = ler_perfil()
+    versao = versao_perfil(perfil, numero)
     banco = Supabase()
 
-    filtros = {"passou_filtro": "eq.true", "encerrada_na_plataforma": "eq.false"}
-    vagas = banco.selecionar("vagas", COLUNAS, filtros=filtros, ordem="publicado_em.desc")
-    if not opcoes.reavaliar_todas:
-        vagas = [v for v in vagas if v.get("match_perfil_versao") != versao]
+    # So vagas nunca avaliadas (cada vaga e avaliada uma unica vez)
+    vagas = banco.selecionar("vagas", COLUNAS, filtros={"match_avaliado_em": "is.null"},
+                             ordem="publicado_em.desc")
     total_pendentes = len(vagas)
     vagas = vagas[:opcoes.limite]
 
@@ -246,20 +266,25 @@ def main():
         print("Nenhuma vaga para avaliar.")
         return 0
 
-    ia = ClienteIA()
-    print(f"Modelo: {ia.modelo}\n")
+    ia = None
+    if any(v.get("passou_filtro") for v in vagas):
+        ia = ClienteIA()
+        print(f"Modelo: {ia.modelo}\n")
     sistema = montar_instrucoes(perfil)
 
     ok, falhas = 0, 0
     for i, v in enumerate(vagas, start=1):
         try:
-            resposta = ia.avaliar([{"role": "system", "content": sistema},
-                                   {"role": "user", "content": texto_vaga(v)}])
-            resultado = calcular(resposta, v)
+            if not v.get("passou_filtro"):
+                resultado, modelo = resultado_sem_ia_local(v), "regra-local"
+            else:
+                resposta = ia.avaliar([{"role": "system", "content": sistema},
+                                       {"role": "user", "content": texto_vaga(v)}])
+                resultado, modelo = calcular(resposta, v), ia.modelo
             resultado.update({
                 "match_avaliado_em": datetime.now(timezone.utc).isoformat(),
                 "match_perfil_versao": versao,
-                "match_modelo": ia.modelo,
+                "match_modelo": modelo,
             })
             banco.atualizar("vagas", {"chave_unica": filtro_em([v["chave_unica"]])}, resultado)
             ok += 1
@@ -272,7 +297,8 @@ def main():
         except Exception as e:
             falhas += 1
             print(f"[{i}/{len(vagas)}] FALHA em {v['chave_unica']}: {e}", flush=True)
-        time.sleep(1)
+        if v.get("passou_filtro"):
+            time.sleep(1)
 
     print(f"\nAvaliadas: {ok} | falhas: {falhas} | restantes para proximas execucoes: {total_pendentes - ok}")
     return 1 if (falhas and not ok) else 0
