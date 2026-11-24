@@ -39,14 +39,7 @@ Cada execucao guarda 4 arquivos (todas, aprovadas, novas, relatorio) como anexo
 - Recomendacoes: candidatar, avaliar, pular, eliminado (requisito obrigatorio nao atendido,
   salario abaixo do minimo ou local fora das preferencias).
 
-## Painel (painel/index.html)
+## Painel
 
-No ar em https://thiagovictoria.github.io/busca-vagas-painel/ (cópia no repositório público `busca-vagas-painel`; ao mudar o painel, atualize os dois).
-
-Página única que lê e grava no Supabase (login com e-mail e senha; os dados ficam protegidos por RLS).
-- **Para avaliar**: vagas novas abertas, com nota, recomendação e motivo. Botões "Quero me inscrever" e "Descartar" (com Desfazer).
-- **Candidaturas**: agrupadas por situação (quero me inscrever → inscrita → em análise → case → entrevista → proposta → contratado).
-- **Arquivo**: descartadas, reprovadas, sem retorno e vagas encerradas na Gupy antes de você agir.
-- Clique no título para ver notas por critério, pontos fortes, lacunas, descrição, histórico e editar situação, data, etapa e observações.
-
-A chave usada na página é a publicável (pode ser pública). Para ninguém mais entrar, o cadastro de novos usuários fica desligado no Supabase.
+Feito em React + CSS, no repositório público `busca-vagas-painel` (só o código da página; os dados ficam aqui no Supabase, com login).
+No ar em https://thiagovictoria.github.io/busca-vagas-painel/
