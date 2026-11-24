@@ -18,10 +18,6 @@ on:
         description: 'Forcar varredura completa'
         type: boolean
         default: false
-      reavaliar_match:
-        description: 'Reavaliar o match de todas as vagas abertas (use ao mudar o perfil)'
-        type: boolean
-        default: false
 
 concurrency:
   group: coleta-gupy
@@ -57,15 +53,11 @@ jobs:
           if [ "$VARREDURA" = "true" ]; then args+=(--varredura); fi
           python robo/coletar_vagas.py "${args[@]}"
 
-      - name: Match com IA (nota 0-100 para vagas sem nota)
+      - name: Match com IA (avalia uma vez cada vaga ainda sem nota)
         if: always()
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          REAVALIAR: ${{ inputs.reavaliar_match }}
-        run: |
-          args=()
-          if [ "$REAVALIAR" = "true" ]; then args+=(--reavaliar-todas); fi
-          python robo/match.py "${args[@]}"
+        run: python robo/match.py
 
       - name: Guardar arquivos de saida do ciclo
         if: always() && steps.coleta.outputs.rotulo != ''
