@@ -1,0 +1,282 @@
+"""
+Match com IA: da uma nota de 0 a 100 para cada vaga, comparando com perfil/perfil.md.
+
+Quais vagas: passou_filtro = true, ainda abertas (encerrada_na_plataforma = false) e
+ainda nao avaliadas com a versao atual do perfil (match_perfil_versao).
+Com --reavaliar-todas, reavalia todas as vagas abertas.
+
+A IA da uma nota por criterio; o codigo soma (0-100). Requisito eliminatorio
+(ou salario maximo informado abaixo do minimo do perfil) limita a nota a 40.
+
+Grava na tabela vagas: nota_match, motivo_match, match_avaliado_em, match_criterios,
+match_pontos_fortes, match_lacunas, match_recomendacao, match_eliminatorio,
+match_perfil_versao, match_modelo.
+
+A IA e chamada pelo formato padrao "OpenAI-compatible" (Gemini, Claude, OpenAI e outros
+aceitam). Variaveis:
+  IA_API_KEY   chave da API (no GitHub: secret GEMINI_API_KEY)
+  IA_BASE_URL  padrao: https://generativelanguage.googleapis.com/v1beta/openai
+  IA_MODELO    opcional; se vazio, escolhe automaticamente o modelo "flash" mais recente
+"""
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import sys
+import time
+from datetime import datetime, timezone
+
+import requests
+
+from banco import Supabase, filtro_em
+
+PASTA_RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ARQUIVO_PERFIL = os.path.join(PASTA_RAIZ, "perfil", "perfil.md")
+BASE_URL_PADRAO = "https://generativelanguage.googleapis.com/v1beta/openai"
+SALARIO_MINIMO = 6000
+TETO_ELIMINATORIO = 40
+MAX_VAGAS_POR_EXECUCAO = 40
+VERSAO_CRITERIOS = "v1"  # mude ao alterar os criterios abaixo: forca reavaliacao
+
+CRITERIOS = {
+    "tecnico": (35, "Ferramentas e competencias tecnicas exigidas x as do candidato"),
+    "area": (25, "Area e atividades do dia a dia x experiencia e interesses do candidato"),
+    "senioridade": (15, "Nivel de senioridade e responsabilidades x trajetoria do candidato"),
+    "requisitos": (15, "Formacao, certificacoes, idiomas e requisitos obrigatorios"),
+    "local": (10, "Local, modelo de trabalho (presencial/hibrido/remoto) e tipo de contrato"),
+}
+RECOMENDACOES = ("candidatar", "avaliar", "pular")
+TIPOS_CONTRATO = {"vacancy_type_effective": "CLT", "vacancy_legal_entity": "PJ"}
+
+INSTRUCOES = """Voce e um recrutador experiente no Brasil. Avalie o quanto a VAGA combina com o
+CANDIDATO descrito no PERFIL. Seja criterioso e realista: nota alta so quando ha aderencia
+real nas atividades e competencias, nao apenas no titulo.
+
+Criterios (de a pontuacao de cada um entre 0 e o maximo indicado):
+{criterios}
+
+Regras:
+- Analise as ATIVIDADES descritas na vaga, nao so o titulo.
+- Siga a secao "Vagas que NAO interessam" do perfil: se a vaga for desse tipo, de notas
+  baixas em "area" e "tecnico" e recomende "pular".
+- Idiomas: siga exatamente a regra de ingles descrita no perfil.
+- "eliminatorio": preencha (texto curto) SOMENTE se a vaga tiver um requisito obrigatorio
+  que o candidato claramente nao atende (ex.: registro profissional obrigatorio que ele nao
+  tem, formacao especifica obrigatoria diferente, salario maximo informado abaixo do minimo
+  do perfil). Ingles fluente NAO e eliminatorio. Caso contrario, null.
+- "recomendacao": "candidatar" (boa aderencia), "avaliar" (aderencia parcial) ou "pular".
+- "pontos_fortes" e "lacunas": ate 4 itens curtos cada, em portugues.
+- "motivo": 1 ou 2 frases em portugues resumindo a avaliacao.
+
+Responda APENAS com um JSON valido, sem texto fora dele, neste formato:
+{{"criterios": {{{chaves}}}, "eliminatorio": null, "pontos_fortes": [], "lacunas": [],
+  "recomendacao": "avaliar", "motivo": ""}}
+
+PERFIL DO CANDIDATO:
+{perfil}
+"""
+
+
+# ==========================================
+# CLIENTE DA IA (formato OpenAI-compatible)
+# ==========================================
+class ClienteIA:
+    def __init__(self):
+        self.chave = os.environ.get("IA_API_KEY") or os.environ.get("GEMINI_API_KEY")
+        if not self.chave:
+            raise SystemExit("Falta a variavel IA_API_KEY (ou GEMINI_API_KEY).")
+        self.base = (os.environ.get("IA_BASE_URL") or BASE_URL_PADRAO).rstrip("/")
+        self.sessao = requests.Session()
+        self.sessao.headers.update({"Authorization": f"Bearer {self.chave}",
+                                    "Content-Type": "application/json"})
+        self.modelo = os.environ.get("IA_MODELO") or self._escolher_modelo()
+
+    def _escolher_modelo(self):
+        """Escolhe o modelo 'flash' estavel mais recente disponivel na conta."""
+        resp = self.sessao.get(f"{self.base}/models", timeout=30)
+        if resp.status_code != 200:
+            raise RuntimeError(f"Nao consegui listar os modelos: HTTP {resp.status_code} {resp.text[:300]}")
+        ids = [m.get("id", "").replace("models/", "") for m in resp.json().get("data", [])]
+        candidatos = [i for i in ids if "flash" in i and not re.search(
+            r"lite|image|audio|tts|live|embedding|exp|thinking|preview", i)]
+        if not candidatos:
+            candidatos = [i for i in ids if "flash" in i and not re.search(r"image|audio|tts|live|embedding", i)]
+        if not candidatos:
+            raise RuntimeError(f"Nenhum modelo 'flash' encontrado. Disponiveis: {ids[:30]}")
+
+        def versao(i):
+            nums = re.findall(r"\d+(?:\.\d+)?", i)
+            return float(nums[0]) if nums else 0.0
+        candidatos.sort(key=lambda i: (versao(i), "latest" not in i, -len(i)), reverse=True)
+        return candidatos[0]
+
+    def avaliar(self, mensagens):
+        corpo = {"model": self.modelo, "messages": mensagens, "temperature": 0,
+                 "response_format": {"type": "json_object"}}
+        ultimo_erro = None
+        for tentativa in range(3):
+            try:
+                resp = self.sessao.post(f"{self.base}/chat/completions", json=corpo, timeout=120)
+                if resp.status_code in (429, 500, 502, 503, 504):
+                    raise RuntimeError(f"HTTP {resp.status_code}: {resp.text[:200]}")
+                if resp.status_code != 200:
+                    raise PermissionError(f"HTTP {resp.status_code}: {resp.text[:300]}")
+                texto = resp.json()["choices"][0]["message"]["content"]
+                return extrair_json(texto)
+            except PermissionError:
+                raise
+            except Exception as e:  # erro temporario ou JSON mal formado: tenta de novo
+                ultimo_erro = e
+                time.sleep(10 * (tentativa + 1))
+        raise RuntimeError(f"Falhou apos 3 tentativas: {ultimo_erro}")
+
+
+def extrair_json(texto):
+    texto = texto.strip()
+    if texto.startswith("```"):
+        texto = re.sub(r"^```(?:json)?|```$", "", texto, flags=re.M).strip()
+    inicio, fim = texto.find("{"), texto.rfind("}")
+    return json.loads(texto[inicio:fim + 1])
+
+
+# ==========================================
+# MONTAGEM E CALCULO
+# ==========================================
+def ler_perfil():
+    with open(ARQUIVO_PERFIL, encoding="utf-8") as f:
+        return f.read()
+
+
+def versao_perfil(perfil):
+    return VERSAO_CRITERIOS + "-" + hashlib.sha256(perfil.encode("utf-8")).hexdigest()[:10]
+
+
+def montar_instrucoes(perfil):
+    linhas = "\n".join(f"- {k} (0 a {m}): {d}" for k, (m, d) in CRITERIOS.items())
+    chaves = ", ".join(f'"{k}": 0' for k in CRITERIOS)
+    return INSTRUCOES.format(criterios=linhas, chaves=chaves, perfil=perfil)
+
+
+def texto_vaga(v):
+    salario = v.get("salario_label") or "nao informado"
+    if v.get("salario_min") or v.get("salario_max"):
+        salario += f" (min: {v.get('salario_min')}, max: {v.get('salario_max')})"
+    local = ", ".join(x for x in (v.get("cidade"), v.get("estado")) if x) or "nao informado"
+    return (
+        f"TITULO: {v.get('titulo')}\n"
+        f"EMPRESA: {v.get('empresa')}\n"
+        f"LOCAL: {local}\n"
+        f"MODELO DE TRABALHO: {v.get('modalidade') or 'nao informado'}\n"
+        f"CONTRATO: {TIPOS_CONTRATO.get(v.get('tipo_contrato'), v.get('tipo_contrato') or 'nao informado')}\n"
+        f"SALARIO: {salario}\n"
+        f"SENIORIDADE NO TITULO: {v.get('senioridade_titulo') or 'nao informado'}\n\n"
+        f"DESCRICAO:\n{(v.get('descricao') or '')[:12000]}"
+    )
+
+
+def calcular(resposta, vaga):
+    """Valida a resposta da IA e calcula a nota final."""
+    brutos = resposta.get("criterios") or {}
+    criterios = {}
+    for k, (maximo, _) in CRITERIOS.items():
+        try:
+            criterios[k] = max(0, min(maximo, int(round(float(brutos.get(k, 0))))))
+        except (TypeError, ValueError):
+            criterios[k] = 0
+    nota = sum(criterios.values())
+
+    eliminatorio = resposta.get("eliminatorio") or None
+    if isinstance(eliminatorio, str) and eliminatorio.strip().lower() in ("", "null", "none", "nenhum"):
+        eliminatorio = None
+    salario_max = vaga.get("salario_max")
+    if salario_max and float(salario_max) < SALARIO_MINIMO:
+        eliminatorio = (eliminatorio + "; " if eliminatorio else "") + \
+            f"salario maximo informado (R$ {int(float(salario_max)):,}) abaixo do minimo de R$ {SALARIO_MINIMO:,}".replace(",", ".")
+    if eliminatorio:
+        nota = min(nota, TETO_ELIMINATORIO)
+
+    recomendacao = resposta.get("recomendacao")
+    if recomendacao not in RECOMENDACOES:
+        recomendacao = "candidatar" if nota >= 70 else ("avaliar" if nota >= 50 else "pular")
+    if eliminatorio and recomendacao == "candidatar":
+        recomendacao = "avaliar"
+
+    def lista(x):
+        return [str(i)[:200] for i in (x or [])][:4] if isinstance(x, list) else []
+
+    return {
+        "nota_match": nota,
+        "motivo_match": str(resposta.get("motivo") or "")[:600],
+        "match_criterios": criterios,
+        "match_pontos_fortes": lista(resposta.get("pontos_fortes")),
+        "match_lacunas": lista(resposta.get("lacunas")),
+        "match_recomendacao": recomendacao,
+        "match_eliminatorio": eliminatorio[:300] if eliminatorio else None,
+    }
+
+
+# ==========================================
+# PROGRAMA PRINCIPAL
+# ==========================================
+COLUNAS = ("chave_unica,titulo,empresa,descricao,cidade,estado,modalidade,tipo_contrato,"
+           "salario_label,salario_min,salario_max,senioridade_titulo,match_perfil_versao")
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--reavaliar-todas", action="store_true", help="Reavalia todas as vagas abertas")
+    parser.add_argument("--limite", type=int, default=MAX_VAGAS_POR_EXECUCAO)
+    opcoes = parser.parse_args()
+
+    perfil = ler_perfil()
+    versao = versao_perfil(perfil)
+    banco = Supabase()
+
+    filtros = {"passou_filtro": "eq.true", "encerrada_na_plataforma": "eq.false"}
+    vagas = banco.selecionar("vagas", COLUNAS, filtros=filtros, ordem="publicado_em.desc")
+    if not opcoes.reavaliar_todas:
+        vagas = [v for v in vagas if v.get("match_perfil_versao") != versao]
+    total_pendentes = len(vagas)
+    vagas = vagas[:opcoes.limite]
+
+    print(f"=== MATCH COM IA === perfil {versao} | pendentes: {total_pendentes} | nesta execucao: {len(vagas)}")
+    if not vagas:
+        print("Nenhuma vaga para avaliar.")
+        return 0
+
+    ia = ClienteIA()
+    print(f"Modelo: {ia.modelo}\n")
+    sistema = montar_instrucoes(perfil)
+
+    ok, falhas = 0, 0
+    for i, v in enumerate(vagas, start=1):
+        try:
+            resposta = ia.avaliar([{"role": "system", "content": sistema},
+                                   {"role": "user", "content": texto_vaga(v)}])
+            resultado = calcular(resposta, v)
+            resultado.update({
+                "match_avaliado_em": datetime.now(timezone.utc).isoformat(),
+                "match_perfil_versao": versao,
+                "match_modelo": ia.modelo,
+            })
+            banco.atualizar("vagas", {"chave_unica": filtro_em([v["chave_unica"]])}, resultado)
+            ok += 1
+            el = f" | ELIMINATORIO: {resultado['match_eliminatorio']}" if resultado["match_eliminatorio"] else ""
+            print(f"[{i}/{len(vagas)}] {resultado['nota_match']:>3} {resultado['match_recomendacao']:<10} "
+                  f"{(v.get('titulo') or '')[:50]} | {(v.get('empresa') or '')[:25]}{el}", flush=True)
+        except PermissionError as e:
+            print(f"ERRO de acesso a IA (chave ou permissao): {e}")
+            return 1
+        except Exception as e:
+            falhas += 1
+            print(f"[{i}/{len(vagas)}] FALHA em {v['chave_unica']}: {e}", flush=True)
+        time.sleep(1)
+
+    print(f"\nAvaliadas: {ok} | falhas: {falhas} | restantes para proximas execucoes: {total_pendentes - ok}")
+    return 1 if (falhas and not ok) else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
