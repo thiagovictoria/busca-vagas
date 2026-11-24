@@ -38,3 +38,13 @@ Cada execucao guarda 4 arquivos (todas, aprovadas, novas, relatorio) como anexo
   (ex.: c1-p1-5d870795ed = criterios 1, perfil 1, codigo do conteudo do perfil).
 - Recomendacoes: candidatar, avaliar, pular, eliminado (requisito obrigatorio nao atendido,
   salario abaixo do minimo ou local fora das preferencias).
+
+## Painel (painel/index.html)
+
+Página única que lê e grava no Supabase (login com e-mail e senha; os dados ficam protegidos por RLS).
+- **Para avaliar**: vagas novas abertas, com nota, recomendação e motivo. Botões "Quero me inscrever" e "Descartar" (com Desfazer).
+- **Candidaturas**: agrupadas por situação (quero me inscrever → inscrita → em análise → case → entrevista → proposta → contratado).
+- **Arquivo**: descartadas, reprovadas, sem retorno e vagas encerradas na Gupy antes de você agir.
+- Clique no título para ver notas por critério, pontos fortes, lacunas, descrição, histórico e editar situação, data, etapa e observações.
+
+A chave usada na página é a publicável (pode ser pública). Para ninguém mais entrar, o cadastro de novos usuários fica desligado no Supabase.
