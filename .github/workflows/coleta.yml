@@ -1,14 +1,9 @@
 name: Coleta Gupy
 
-# Seg-sex, 09:07 a 21:07 de Brasilia (UTC-3). GitHub usa UTC:
-#   12:07-23:07 UTC seg-sex  = 09:07-20:07 Brasilia
-#   00:07 UTC ter-sab        = 21:07 Brasilia do dia anterior (seg-sex)
-# Minuto 7 para fugir do pico do inicio da hora. O robo ignora horarios fora da faixa
-# e nao repete ciclo ja gravado. Disparo principal: despertador no Supabase (pg_cron).
+# Disparo: despertador no Supabase (pg_cron), seg-sex 09:01 a 21:01 de Brasilia
+# (ver supabase/002_despertador.sql). O agendamento do proprio GitHub foi desligado
+# por ser pouco confiavel neste repositorio. Tambem pode ser rodado manualmente.
 on:
-  schedule:
-    - cron: "7 12-23 * * 1-5"
-    - cron: "7 0 * * 2-6"
   workflow_dispatch:
     inputs:
       ciclo:

@@ -8,7 +8,7 @@ busca-vagas/
 │   ├── coletar_vagas.py          coleta (roda no GitHub Actions)
 │   └── banco.py                  acesso ao Supabase e conversoes
 ├── supabase/001_schema.sql       estrutura das tabelas
-├── .github/workflows/coleta.yml  agendamento: seg-sex, 09:07 a 21:07 (Brasilia)
+├── .github/workflows/coleta.yml  coleta (disparada pelo despertador do Supabase)
 └── requirements.txt
 
 ## Arquivos de saida de cada ciclo
