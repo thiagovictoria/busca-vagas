@@ -41,6 +41,8 @@ Cada execucao guarda 4 arquivos (todas, aprovadas, novas, relatorio) como anexo
 
 ## Painel (painel/index.html)
 
+No ar em https://thiagovictoria.github.io/busca-vagas-painel/ (cópia no repositório público `busca-vagas-painel`; ao mudar o painel, atualize os dois).
+
 Página única que lê e grava no Supabase (login com e-mail e senha; os dados ficam protegidos por RLS).
 - **Para avaliar**: vagas novas abertas, com nota, recomendação e motivo. Botões "Quero me inscrever" e "Descartar" (com Desfazer).
 - **Candidaturas**: agrupadas por situação (quero me inscrever → inscrita → em análise → case → entrevista → proposta → contratado).
