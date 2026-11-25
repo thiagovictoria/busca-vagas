@@ -43,3 +43,7 @@ Cada execucao guarda 4 arquivos (todas, aprovadas, novas, relatorio) como anexo
 
 Feito em React + CSS, no repositório público `busca-vagas-painel` (só o código da página; os dados ficam aqui no Supabase, com login).
 No ar em https://thiagovictoria.github.io/busca-vagas-painel/
+
+## Aviso no Telegram
+
+Ao final de cada coleta, o `robo/avisar.py` manda uma mensagem no Telegram com as vagas novas que a IA recomendou ("candidatar" ou "avaliar") e que ainda estão abertas. Uma mensagem por coleta; sem vagas novas, nada é enviado. Usa os secrets `TELEGRAM_TOKEN` e `TELEGRAM_CHAT_ID`. Para conferir, rode o workflow **Teste do aviso no Telegram** em Actions.

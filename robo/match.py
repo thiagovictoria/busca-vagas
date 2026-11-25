@@ -33,6 +33,7 @@ from datetime import datetime, timezone
 
 import requests
 
+from avisar import avisar_novas
 from banco import Supabase, filtro_em
 
 PASTA_RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -243,7 +244,7 @@ def calcular(resposta, vaga):
 # PROGRAMA PRINCIPAL
 # ==========================================
 COLUNAS = ("chave_unica,titulo,empresa,descricao,cidade,estado,modalidade,tipo_contrato,"
-           "salario_label,salario_min,salario_max,senioridade_titulo,passou_filtro")
+           "salario_label,salario_min,salario_max,senioridade_titulo,passou_filtro,link,encerrada_na_plataforma")
 
 
 def main():
@@ -273,6 +274,7 @@ def main():
     sistema = montar_instrucoes(perfil)
 
     ok, falhas = 0, 0
+    avaliadas = []
     for i, v in enumerate(vagas, start=1):
         try:
             if not v.get("passou_filtro"):
@@ -288,6 +290,7 @@ def main():
             })
             banco.atualizar("vagas", {"chave_unica": filtro_em([v["chave_unica"]])}, resultado)
             ok += 1
+            avaliadas.append({**v, **resultado})
             el = f" | ELIMINATORIO: {resultado['match_eliminatorio']}" if resultado["match_eliminatorio"] else ""
             print(f"[{i}/{len(vagas)}] {resultado['nota_match']:>3} {resultado['match_recomendacao']:<10} "
                   f"{(v.get('titulo') or '')[:50]} | {(v.get('empresa') or '')[:25]}{el}", flush=True)
@@ -301,6 +304,7 @@ def main():
             time.sleep(1)
 
     print(f"\nAvaliadas: {ok} | falhas: {falhas} | restantes para proximas execucoes: {total_pendentes - ok}")
+    avisar_novas(avaliadas)
     return 1 if (falhas and not ok) else 0
 
 
