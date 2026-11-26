@@ -26,11 +26,11 @@ jobs:
           SEGREDO=$(openssl rand -hex 24)
           echo "::add-mask::$SEGREDO"
           echo "SEGREDO=$SEGREDO" >> "$GITHUB_ENV"
-          supabase secrets set --project-ref "$REF" \
+          supabase secrets set --yes --project-ref "$REF" \
             TELEGRAM_TOKEN="$TELEGRAM_TOKEN" TELEGRAM_CHAT_ID="$TELEGRAM_CHAT_ID" \
             TELEGRAM_WEBHOOK_SECRET="$SEGREDO" GARIMPO_SECRET_KEY="$GARIMPO_SECRET_KEY"
       - name: Publicar funcao
-        run: supabase functions deploy telegram --project-ref "$REF" --no-verify-jwt --use-api
+        run: supabase functions deploy telegram --yes --project-ref "$REF" --no-verify-jwt --use-api
       - name: Ligar webhook do bot
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
