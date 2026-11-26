@@ -2,7 +2,8 @@
 Aviso no Telegram quando aparecem vagas novas.
 
 Chamado pelo match.py ao final de cada execucao, com as vagas que acabaram de ser avaliadas.
-Avisa so as recomendadas pela IA ("candidatar" e "avaliar") e ainda abertas na plataforma.
+Avisa todas as vagas avaliadas (candidatar, avaliar e pular), menos as eliminadas,
+as encerradas na plataforma e as que voce ja descartou no painel.
 Manda UMA mensagem por execucao; se nao houver nada novo, nao manda nada.
 
 Variaveis (no GitHub: secrets TELEGRAM_TOKEN e TELEGRAM_CHAT_ID). Sem elas, nao faz nada.
@@ -17,9 +18,9 @@ import sys
 import requests
 
 PAINEL = "https://thiagovictoria.github.io/busca-vagas-painel/"
-AVISAR = ("candidatar", "avaliar")
+NAO_AVISAR = ("eliminado",)
 MAX_NA_MENSAGEM = 15
-ICONE = {"candidatar": "🟢", "avaliar": "🟡"}
+ICONE = {"candidatar": "🟢", "avaliar": "🟡", "pular": "🔵"}
 MODALIDADE = {"remote": "Remoto", "hybrid": "Híbrido", "on-site": "Presencial"}
 
 
@@ -58,15 +59,31 @@ def montar(vagas):
     return "\n".join(linhas)
 
 
+def descartadas(chaves):
+    """Chaves das vagas que voce marcou como descartada no painel (se der erro, nenhuma)."""
+    if not chaves:
+        return set()
+    try:
+        from banco import Supabase, filtro_em
+        linhas = Supabase().selecionar("candidaturas", "chave_unica",
+                                       filtros={"chave_unica": filtro_em(list(chaves)), "status": "eq.descartada"})
+        return {l["chave_unica"] for l in linhas}
+    except Exception as e:
+        print(f"Aviso no Telegram: nao consegui checar descartadas ({e})")
+        return set()
+
+
 def avisar_novas(vagas):
     """vagas: dicts com titulo, empresa, cidade, modalidade, link, nota_match, match_recomendacao,
     encerrada_na_plataforma. Nunca derruba a execucao: erros so sao impressos."""
     if not configurado():
         print("Aviso no Telegram: nao configurado (sem TELEGRAM_TOKEN/TELEGRAM_CHAT_ID).")
         return
-    novas = [v for v in vagas if v.get("match_recomendacao") in AVISAR and not v.get("encerrada_na_plataforma")]
+    novas = [v for v in vagas if v.get("match_recomendacao") not in NAO_AVISAR and not v.get("encerrada_na_plataforma")]
+    fora = descartadas({v.get("chave_unica") for v in novas} - {None})
+    novas = [v for v in novas if v.get("chave_unica") not in fora]
     if not novas:
-        print("Aviso no Telegram: nenhuma vaga nova recomendada.")
+        print("Aviso no Telegram: nenhuma vaga nova para avisar.")
         return
     try:
         enviar(montar(novas))
