@@ -5,7 +5,7 @@ Chamado pelo match.py ao final de cada execucao, com as vagas que acabaram de se
 Avisa todas as vagas avaliadas (candidatar, avaliar e pular), menos as eliminadas,
 as encerradas na plataforma e as que voce ja descartou no painel.
 Manda UMA MENSAGEM POR VAGA (maior nota primeiro), com botoes "Ver na Gupy" e "Abrir no painel".
-As vagas "pular" chegam sem som. Se nao houver nada novo, nao manda nada.
+Todas chegam com som. Se nao houver nada novo, nao manda nada.
 
 Variaveis (no GitHub: secrets TELEGRAM_TOKEN e TELEGRAM_CHAT_ID). Sem elas, nao faz nada.
 
@@ -109,7 +109,7 @@ def avisar_novas(vagas):
     for v in novas[:MAX_POR_COLETA]:
         try:
             texto, botoes = montar(v)
-            enviar(texto, botoes, silencioso=v.get("match_recomendacao") == "pular")
+            enviar(texto, botoes)
             enviadas += 1
         except Exception as e:
             print(f"Aviso no Telegram: FALHOU em {v.get('chave_unica')} ({e})")
@@ -142,5 +142,5 @@ if __name__ == "__main__":
         for v in exemplo:
             time.sleep(1.1)
             texto, botoes = montar(v)
-            enviar(texto, botoes, silencioso=v["match_recomendacao"] == "pular")
+            enviar(texto, botoes)
         print("Mensagens de teste enviadas.")
