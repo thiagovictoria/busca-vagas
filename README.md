@@ -46,4 +46,4 @@ No ar em https://thiagovictoria.github.io/busca-vagas-painel/
 
 ## Aviso no Telegram
 
-Ao final de cada coleta, o `robo/avisar.py` manda uma mensagem no Telegram com as vagas novas que a IA recomendou ("candidatar" ou "avaliar") e que ainda estão abertas. Uma mensagem por coleta; sem vagas novas, nada é enviado. Usa os secrets `TELEGRAM_TOKEN` e `TELEGRAM_CHAT_ID`. Para conferir, rode o workflow **Teste do aviso no Telegram** em Actions.
+Ao final de cada coleta, o `robo/avisar.py` manda uma mensagem no Telegram com todas as vagas novas avaliadas pela IA (candidatar, avaliar e pular), menos as eliminadas, as encerradas e as descartadas no painel. Uma mensagem por coleta; sem vagas novas, nada é enviado. Usa os secrets `TELEGRAM_TOKEN` e `TELEGRAM_CHAT_ID`. Para conferir, rode o workflow **Teste do aviso no Telegram** em Actions.
