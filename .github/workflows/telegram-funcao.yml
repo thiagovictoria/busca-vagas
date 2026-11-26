@@ -1,7 +1,9 @@
-name: Publicar funcao do Telegram
+name: Publicar funcoes do Supabase
 
-# Publica a funcao "telegram" no Supabase (botao "Inscrito" das mensagens) e liga o webhook do bot.
-# Rodar manualmente sempre que supabase/functions/telegram mudar.
+# Publica as funcoes do Supabase e liga o webhook do bot do Telegram:
+#  - telegram: botao "Inscrito" das mensagens
+#  - linkedin-fila: porta do notebook (Acer) para ler a fila e gravar os links do LinkedIn
+# Rodar manualmente sempre que algo em supabase/functions mudar.
 on:
   workflow_dispatch:
 
@@ -22,6 +24,7 @@ jobs:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           GARIMPO_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          ACER_TOKEN: ${{ secrets.ACER_TOKEN }}
         run: |
           SEGREDO=$(openssl rand -hex 24)
           echo "::add-mask::$SEGREDO"
@@ -29,8 +32,15 @@ jobs:
           supabase secrets set --yes --project-ref "$REF" \
             TELEGRAM_TOKEN="$TELEGRAM_TOKEN" TELEGRAM_CHAT_ID="$TELEGRAM_CHAT_ID" \
             TELEGRAM_WEBHOOK_SECRET="$SEGREDO" GARIMPO_SECRET_KEY="$GARIMPO_SECRET_KEY"
-      - name: Publicar funcao
-        run: supabase functions deploy telegram --yes --project-ref "$REF" --no-verify-jwt --use-api
+          if [ -n "$ACER_TOKEN" ]; then
+            supabase secrets set --yes --project-ref "$REF" ACER_TOKEN="$ACER_TOKEN"
+          else
+            echo "Sem o secret ACER_TOKEN: a funcao linkedin-fila vai recusar o notebook."
+          fi
+      - name: Publicar funcoes
+        run: |
+          supabase functions deploy telegram --yes --project-ref "$REF" --no-verify-jwt --use-api
+          supabase functions deploy linkedin-fila --yes --project-ref "$REF" --no-verify-jwt --use-api
       - name: Ligar webhook do bot
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}

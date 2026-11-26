@@ -69,3 +69,20 @@ jobs:
           path: saida/*.json
           retention-days: 30
           if-no-files-found: ignore
+
+  linkedin:
+    # Vagas do LinkedIn (tabela linkedin_vagas, separada do painel). Independente da coleta Gupy:
+    # se o LinkedIn bloquear, so este passo falha.
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      SUPABASE_URL: https://mjayohnvehotudjdmbwt.supabase.co
+      SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Coletar vagas do LinkedIn (sem login)
+        run: python robo/linkedin_coletar.py

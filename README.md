@@ -53,3 +53,9 @@ Ao final de cada coleta, o `robo/avisar.py` manda uma mensagem no Telegram com t
 Cada aviso tem os botões "Ver na Gupy" e "✅ Inscrito". O toque no "Inscrito" é recebido pela função `telegram` do Supabase (`supabase/functions/telegram`), que marca a vaga como **Em análise** (igual ao site; no histórico aparece "você · Telegram") e apaga a mensagem. Marcando a inscrição pelo site, o banco avisa a mesma função e a mensagem também some (`supabase/005_telegram.sql`). O Telegram só deixa apagar mensagens com até 48 h; as mais antigas são editadas para "✅ Inscrito" e perdem os botões.
 
 Para publicar ou atualizar a função: Actions → **Publicar funcao do Telegram** → Run workflow. Precisa do secret `SUPABASE_ACCESS_TOKEN` (token pessoal do Supabase), além de `TELEGRAM_TOKEN`, `TELEGRAM_CHAT_ID` e `SUPABASE_SECRET_KEY`.
+
+## LinkedIn (tabela separada, ainda fora do painel)
+
+- **Nuvem, sem login** (`robo/linkedin_coletar.py`, job `linkedin` da Coleta): faz as mesmas buscas do garimpo no LinkedIn, grava as vagas novas em `linkedin_vagas` e anota o tipo do botão (Candidatura simplificada ou site externo).
+- **Notebook, logado** (`robo/acer/linkedin_links.py`, cron no Acer de hora em hora, 08h–22h): pega a fila pela função `linkedin-fila` (o notebook só tem o `ACER_TOKEN`, nenhuma chave do Supabase), abre cada vaga sem clicar em nada e grava o link do botão "Candidatar-se no site da empresa"; vagas cujo link é `*.gupy.io` ficam marcadas `e_gupy`. Se o login expirar, avisa no Telegram.
+- Para conferir: view `linkedin_fora_gupy` (vagas que não são da Gupy).
