@@ -244,7 +244,7 @@ def calcular(resposta, vaga):
 # PROGRAMA PRINCIPAL
 # ==========================================
 COLUNAS = ("chave_unica,titulo,empresa,descricao,cidade,estado,modalidade,tipo_contrato,"
-           "salario_label,salario_min,salario_max,senioridade_titulo,passou_filtro,link,encerrada_na_plataforma")
+           "salario_label,salario_min,salario_max,senioridade_titulo,passou_filtro,link,encerrada_na_plataforma,publicado_em")
 
 
 def main():

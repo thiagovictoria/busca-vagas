@@ -4,7 +4,8 @@ Aviso no Telegram quando aparecem vagas novas.
 Chamado pelo match.py ao final de cada execucao, com as vagas que acabaram de ser avaliadas.
 Avisa todas as vagas avaliadas (candidatar, avaliar e pular), menos as eliminadas,
 as encerradas na plataforma e as que voce ja descartou no painel.
-Manda UMA mensagem por execucao; se nao houver nada novo, nao manda nada.
+Manda UMA MENSAGEM POR VAGA (maior nota primeiro), com botoes "Ver na Gupy" e "Abrir no painel".
+As vagas "pular" chegam sem som. Se nao houver nada novo, nao manda nada.
 
 Variaveis (no GitHub: secrets TELEGRAM_TOKEN e TELEGRAM_CHAT_ID). Sem elas, nao faz nada.
 
@@ -14,13 +15,19 @@ Teste manual:  python robo/avisar.py --teste
 import html
 import os
 import sys
+import time
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 import requests
 
 PAINEL = "https://thiagovictoria.github.io/busca-vagas-painel/"
 NAO_AVISAR = ("eliminado",)
-MAX_NA_MENSAGEM = 15
+MAX_POR_COLETA = 25   # acima disso, manda as 25 melhores e um aviso com o restante
 ICONE = {"candidatar": "🟢", "avaliar": "🟡", "pular": "🔵"}
+NOME_REC = {"candidatar": "Candidatar", "avaliar": "Avaliar", "pular": "Pular"}
+CONTRATO = {"vacancy_type_effective": "CLT", "vacancy_legal_entity": "PJ"}
+SP = ZoneInfo("America/Sao_Paulo")
 MODALIDADE = {"remote": "Remoto", "hybrid": "Híbrido", "on-site": "Presencial"}
 
 
@@ -28,10 +35,13 @@ def configurado():
     return bool(os.environ.get("TELEGRAM_TOKEN") and os.environ.get("TELEGRAM_CHAT_ID"))
 
 
-def enviar(texto):
+def enviar(texto, botoes=None, silencioso=False):
     token, chat = os.environ["TELEGRAM_TOKEN"], os.environ["TELEGRAM_CHAT_ID"]
-    r = requests.post(f"https://api.telegram.org/bot{token}/sendMessage", timeout=30, json={
-        "chat_id": chat, "text": texto, "parse_mode": "HTML", "disable_web_page_preview": True})
+    corpo = {"chat_id": chat, "text": texto, "parse_mode": "HTML", "disable_web_page_preview": True,
+             "disable_notification": silencioso}
+    if botoes:
+        corpo["reply_markup"] = {"inline_keyboard": [[{"text": t, "url": u} for t, u in botoes]]}
+    r = requests.post(f"https://api.telegram.org/bot{token}/sendMessage", timeout=30, json=corpo)
     if not r.ok:
         # nunca imprime o token: so o status e a descricao do Telegram
         raise RuntimeError(f"Telegram respondeu {r.status_code}: {r.json().get('description', '')}")
@@ -44,19 +54,28 @@ def local(v):
     return f"{v['cidade']} · {mod}" if mod else v["cidade"]
 
 
-def montar(vagas):
-    vagas = sorted(vagas, key=lambda v: -(v.get("nota_match") or 0))
-    n = len(vagas)
-    linhas = [f"<b>Garimpo · {n} vaga{'s' if n > 1 else ''} nova{'s' if n > 1 else ''}</b>", ""]
-    for v in vagas[:MAX_NA_MENSAGEM]:
-        e = lambda x: html.escape(str(x or ""))
-        titulo = f'<a href="{e(v["link"])}">{e(v.get("titulo"))}</a>' if v.get("link") else e(v.get("titulo"))
-        linhas.append(f'{ICONE.get(v.get("match_recomendacao"), "•")} <b>{v.get("nota_match", "")}</b> · {titulo}')
-        linhas.append(f'      {e(v.get("empresa"))} · {e(local(v))}')
-    if n > MAX_NA_MENSAGEM:
-        linhas.append(f"\n+ {n - MAX_NA_MENSAGEM} outras no painel")
-    linhas.append(f'\n<a href="{PAINEL}">Abrir o painel</a>')
-    return "\n".join(linhas)
+def quando(v):
+    try:
+        d = datetime.fromisoformat(str(v.get("publicado_em")).replace("Z", "+00:00")).astimezone(SP)
+    except Exception:
+        return ""
+    hoje = datetime.now(SP).date()
+    dia = "hoje" if d.date() == hoje else ("ontem" if (hoje - d.date()).days == 1 else d.strftime("%d/%m"))
+    return f"Publicada {dia}, {d:%H:%M}"
+
+
+def montar(v):
+    """Texto e botoes de uma vaga."""
+    e = lambda x: html.escape(str(x or ""))
+    rec = v.get("match_recomendacao")
+    detalhes = " · ".join(x for x in (e(v.get("empresa")), e(local(v)),
+                                       CONTRATO.get(v.get("tipo_contrato"), "")) if x)
+    linhas = [f'{ICONE.get(rec, "•")} <b>{NOME_REC.get(rec, rec or "")} · {v.get("nota_match", "")}</b>',
+              f'<b>{e(v.get("titulo"))}</b>', detalhes]
+    if quando(v):
+        linhas.append(f"<i>{quando(v)}</i>")
+    botoes = ([("Ver na Gupy", v["link"])] if v.get("link") else []) + [("Abrir no painel", PAINEL)]
+    return "\n".join(linhas), botoes
 
 
 def descartadas(chaves):
@@ -85,11 +104,23 @@ def avisar_novas(vagas):
     if not novas:
         print("Aviso no Telegram: nenhuma vaga nova para avisar.")
         return
-    try:
-        enviar(montar(novas))
-        print(f"Aviso no Telegram: enviado ({len(novas)} vagas).")
-    except Exception as e:
-        print(f"Aviso no Telegram: FALHOU ({e})")
+    novas.sort(key=lambda v: -(v.get("nota_match") or 0))
+    enviadas = 0
+    for v in novas[:MAX_POR_COLETA]:
+        try:
+            texto, botoes = montar(v)
+            enviar(texto, botoes, silencioso=v.get("match_recomendacao") == "pular")
+            enviadas += 1
+        except Exception as e:
+            print(f"Aviso no Telegram: FALHOU em {v.get('chave_unica')} ({e})")
+        time.sleep(1.1)  # o Telegram aceita ~1 mensagem por segundo no mesmo chat
+    resto = len(novas) - MAX_POR_COLETA
+    if resto > 0:
+        try:
+            enviar(f"+ {resto} outras vagas novas nesta coleta. Veja no painel.", [("Abrir no painel", PAINEL)])
+        except Exception as e:
+            print(f"Aviso no Telegram: FALHOU no resumo ({e})")
+    print(f"Aviso no Telegram: {enviadas} de {len(novas)} vagas enviadas.")
 
 
 if __name__ == "__main__":
@@ -97,9 +128,19 @@ if __name__ == "__main__":
         if not configurado():
             print("Faltam os secrets TELEGRAM_TOKEN e/ou TELEGRAM_CHAT_ID.")
             sys.exit(1)
-        exemplo = [{"titulo": "Analista de BI (exemplo)", "empresa": "Empresa Teste", "cidade": "Rio de Janeiro",
-                    "modalidade": "hybrid", "link": PAINEL, "nota_match": 90, "match_recomendacao": "candidatar"},
-                   {"titulo": "Analista de Dados (exemplo)", "empresa": "Outra Empresa", "cidade": "",
-                    "modalidade": "remote", "link": PAINEL, "nota_match": 68, "match_recomendacao": "avaliar"}]
-        enviar("✅ Teste do Garimpo: os avisos estão funcionando.\n\n" + montar(exemplo))
-        print("Mensagem de teste enviada.")
+        agora = datetime.now(SP).isoformat()
+        exemplo = [{"titulo": "Analista de BI SR (exemplo)", "empresa": "Empresa Teste", "cidade": "",
+                    "modalidade": "remote", "tipo_contrato": "vacancy_type_effective", "link": PAINEL,
+                    "nota_match": 97, "match_recomendacao": "candidatar", "publicado_em": agora},
+                   {"titulo": "Analista de Dados Sênior (exemplo)", "empresa": "Outra Empresa",
+                    "cidade": "Rio de Janeiro", "modalidade": "on-site", "tipo_contrato": "vacancy_legal_entity",
+                    "link": PAINEL, "nota_match": 68, "match_recomendacao": "avaliar", "publicado_em": agora},
+                   {"titulo": "Analista de Pricing Pl (exemplo)", "empresa": "Mais Uma", "cidade": "Rio de Janeiro",
+                    "modalidade": "hybrid", "link": PAINEL, "nota_match": 41, "match_recomendacao": "pular",
+                    "publicado_em": agora}]
+        enviar("✅ Teste do Garimpo: novo formato dos avisos (uma mensagem por vaga).")
+        for v in exemplo:
+            time.sleep(1.1)
+            texto, botoes = montar(v)
+            enviar(texto, botoes, silencioso=v["match_recomendacao"] == "pular")
+        print("Mensagens de teste enviadas.")
