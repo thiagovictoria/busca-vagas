@@ -1,16 +1,16 @@
 """
-TESTE (nao grava nada): busca vagas do LinkedIn com o JobSpy e descobre para onde vai o botao
-de candidatura de cada uma, para separar as que sao da Gupy.
+TESTE (nao grava nada): separa as vagas do LinkedIn que sao da Gupy.
 
-Para cada vaga:
-  1. link_candidatura = job_url_direct do JobSpy (linkedin_fetch_description=True).
-     Sem link = Easy Apply (ou o LinkedIn nao informou).
-  2. Se o dominio nao for de uma plataforma conhecida, segue os redirecionamentos para achar
-     o destino final.
-  3. Checagem extra: compara empresa + cargo com as vagas da Gupy ja gravadas no Supabase
-     (ultimos 10 dias) para achar repetidas mesmo sem o link.
+Descoberta do 1o teste: sem login, o LinkedIn NAO mostra mais o link do botao de candidatura.
+A pagina publica so diz se o botao e "Easy Apply" (onsite) ou externo (offsite).
 
-Saida: resumo no log + saida/teste_linkedin.json (artefato do workflow).
+Entao, para cada vaga:
+  1. pagina publica da vaga -> easy_apply | externa | desconhecida | bloqueada (429)
+  2. externas/sem resposta: pergunta a propria Gupy (mesma busca publica do coletor) se existe
+     vaga com esse cargo nessa empresa -> se sim, e da Gupy
+  3. compara tambem com as vagas da Gupy ja gravadas no Supabase
+
+Saida: resumo no log + saida/teste_linkedin.json
 """
 
 import json
@@ -22,152 +22,130 @@ import unicodedata
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 from difflib import SequenceMatcher
-from urllib.parse import parse_qs, unquote, urlparse
 
 import requests
 from jobspy import scrape_jobs
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from banco import Supabase  # noqa: E402
+from coletar_vagas import ClienteMCP  # noqa: E402
 
 TERMOS = ["analista de dados", "business intelligence", "economista", "analista financeiro"]
 LOCAIS = [("Rio de Janeiro, Brazil", False), ("Belo Horizonte, Brazil", False),
           ("Curitiba, Brazil", False), ("Brazil", True)]
-HORAS = int(os.environ.get("HORAS", "48"))
-POR_BUSCA = int(os.environ.get("POR_BUSCA", "25"))
-
-PLATAFORMAS = {  # trecho do dominio -> nome
-    "gupy.io": "gupy", "greenhouse.io": "greenhouse", "lever.co": "lever", "workday": "workday",
-    "myworkdayjobs": "workday", "smartrecruiters": "smartrecruiters", "inhire": "inhire",
-    "solides": "solides", "vagas.com": "vagas.com", "kenoby": "kenoby", "pandape": "pandape",
-    "infojobs": "infojobs", "catho": "catho", "indeed": "indeed", "recrutei": "recrutei",
-    "quickin": "quickin", "taqe": "taqe", "breezy": "breezy", "ashbyhq": "ashby",
-    "teamtailor": "teamtailor", "successfactors": "successfactors", "oraclecloud": "oracle",
-    "icims": "icims", "jobvite": "jobvite", "bamboohr": "bamboohr", "abler": "abler",
-    "99jobs": "99jobs", "trampos": "trampos", "programathor": "programathor",
-}
+HORAS = int(os.environ.get("HORAS") or 48)
+POR_BUSCA = int(os.environ.get("POR_BUSCA") or 25)
+UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
+                    "Chrome/131.0 Safari/537.36", "Accept-Language": "pt-BR,pt;q=0.9"}
 
 
 def norm(t):
     t = unicodedata.normalize("NFKD", str(t or "")).encode("ascii", "ignore").decode().lower()
     t = re.sub(r"\(.*?\)|\[.*?\]", " ", t)
-    t = re.sub(r"\b(ltda|s\.?a|sa|eireli|me|grupo|group|brasil|brazil)\b", " ", t)
-    return re.sub(r"[^a-z0-9]+", " ", t).strip()
+    t = re.sub(r"\b(ltda|s a|sa|eireli|grupo|group|brasil|brazil|cia|companhia)\b", " ", re.sub(r"[^a-z0-9]+", " ", t))
+    return re.sub(r"\s+", " ", t).strip()
 
 
-def plataforma(url):
-    if not url:
-        return None
-    host = urlparse(url).netloc.lower()
-    for trecho, nome in PLATAFORMAS.items():
-        if trecho in host:
-            return nome
-    return None
+def mesma_empresa(a, b):
+    a, b = norm(a), norm(b)
+    return bool(a and b and (a == b or a in b or b in a or SequenceMatcher(None, a, b).ratio() >= 0.85))
 
 
-def destino_final(url):
-    """Desembrulha ?url= de rastreadores e segue redirecionamentos (curto)."""
-    q = parse_qs(urlparse(url).query)
-    for k in ("url", "u", "redirect", "target"):
-        if k in q and q[k][0].startswith("http"):
-            url = unquote(q[k][0])
-            break
-    if plataforma(url):
-        return url
-    try:
-        r = requests.get(url, allow_redirects=True, timeout=15, stream=True,
-                         headers={"User-Agent": "Mozilla/5.0"})
-        final = r.url
-        r.close()
-        return final
-    except Exception:
-        return url
+def mesmo_cargo(a, b):
+    return SequenceMatcher(None, norm(a), norm(b)).ratio() >= 0.8
 
 
-def buscar():
-    todas = {}
-    bloqueios = 0
+def tipo_botao(job_id, tentativas=3):
+    for i in range(tentativas):
+        try:
+            r = requests.get(f"https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/{job_id}", headers=UA, timeout=20)
+        except Exception:
+            r = None
+        if r is not None and r.status_code == 200:
+            t = r.text
+            if "offsite-apply" in t:
+                return "externa"
+            if "apply-link-onsite" in t:
+                return "easy_apply"
+            return "desconhecida"
+        time.sleep(8 * (i + 1))
+    return "bloqueada"
+
+
+def buscar_linkedin():
+    todas, falhas = {}, 0
     for termo in TERMOS:
         for local, remoto in LOCAIS:
-            t0 = time.time()
             try:
-                df = scrape_jobs(site_name=["linkedin"], search_term=termo, location=local,
-                                 is_remote=remoto, hours_old=HORAS, results_wanted=POR_BUSCA,
-                                 linkedin_fetch_description=True, verbose=0)
-                n = 0
+                df = scrape_jobs(site_name=["linkedin"], search_term=termo, location=local, is_remote=remoto,
+                                 hours_old=HORAS, results_wanted=POR_BUSCA, verbose=0)
                 for _, j in df.iterrows():
-                    d = {k: (None if (isinstance(v, float) and v != v) else v) for k, v in j.to_dict().items()}
-                    todas.setdefault(d["job_url"], d)
-                    n += 1
-                print(f"  {termo!r:24} {local:24} -> {n:3} vagas ({time.time() - t0:.0f}s)", flush=True)
+                    todas.setdefault(j["job_url"], {"titulo": j["title"], "empresa": j["company"],
+                                                    "local": j["location"], "linkedin": j["job_url"],
+                                                    "publicado": str(j["date_posted"])})
+                print(f"  {termo!r:24} {local:24} -> {len(df):3}", flush=True)
             except Exception as e:
-                bloqueios += 1
-                print(f"  {termo!r:24} {local:24} -> ERRO: {str(e)[:150]}", flush=True)
-            time.sleep(5)
-    return list(todas.values()), bloqueios
+                falhas += 1
+                print(f"  {termo!r:24} {local:24} -> ERRO {str(e)[:120]}", flush=True)
+            time.sleep(6)
+    return list(todas.values()), falhas
 
 
 def main():
-    print(f"=== TESTE LINKEDIN === ultimas {HORAS}h, ate {POR_BUSCA} por busca\n")
-    vagas, bloqueios = buscar()
+    print(f"=== TESTE LINKEDIN x GUPY === ultimas {HORAS}h, ate {POR_BUSCA} por busca\n")
+    vagas, falhas = buscar_linkedin()
+    print(f"\nVagas unicas: {len(vagas)} (buscas com erro: {falhas})\n")
+
+    print("Lendo o botao de cada vaga...", flush=True)
+    for i, v in enumerate(vagas, 1):
+        v["botao"] = tipo_botao(v["linkedin"].rstrip("/").split("/")[-1])
+        time.sleep(2.5)
+        if i % 25 == 0:
+            print(f"  {i}/{len(vagas)} {dict(Counter(x['botao'] for x in vagas[:i]))}", flush=True)
+
+    gupy_mcp = ClienteMCP()
+    print("\nPerguntando a Gupy pelas externas/sem resposta...", flush=True)
+    for v in vagas:
+        v["gupy_busca"] = None
+        if v["botao"] == "easy_apply":
+            continue
+        termo = re.sub(r"\s+", " ", re.sub(r"[\(\)\[\]|/–-]", " ", v["titulo"]))[:80]
+        res = gupy_mcp.buscar({"term": termo, "limit": 50}) or []
+        time.sleep(1)
+        for g in res:
+            if mesma_empresa(v["empresa"], g.get("careerPageName")) and mesmo_cargo(v["titulo"], g.get("name")):
+                v["gupy_busca"] = f"{g.get('name')} | {g.get('careerPageName')} | {g.get('jobUrl') or g.get('id')}"
+                break
 
     banco = Supabase()
     desde = (datetime.now(timezone.utc) - timedelta(days=10)).isoformat()
-    gupy = banco.selecionar("vagas", "chave_unica,titulo,empresa,link",
-                            filtros={"plataforma": "eq.gupy", "publicado_em": f"gte.{desde}"})
-    gupy_idx = [(norm(g["empresa"]), norm(g["titulo"]), g) for g in gupy]
-    print(f"\nVagas Gupy no Supabase (10 dias) para comparar: {len(gupy)}")
-
-    saida = []
+    base = banco.selecionar("vagas", "titulo,empresa", filtros={"plataforma": "eq.gupy", "publicado_em": f"gte.{desde}"})
     for v in vagas:
-        link = v.get("job_url_direct")
-        final = destino_final(link) if link else None
-        plat = plataforma(final) or ("outra" if final else None)
-        emp, tit = norm(v.get("company")), norm(v.get("title"))
-        par = None
-        for ge, gt, g in gupy_idx:
-            if emp and ge and (emp == ge or emp in ge or ge in emp) and SequenceMatcher(None, tit, gt).ratio() >= 0.85:
-                par = g
-                break
-        saida.append({
-            "titulo": v.get("title"), "empresa": v.get("company"), "local": v.get("location"),
-            "publicado": str(v.get("date_posted")), "linkedin": v.get("job_url"),
-            "link_candidatura": link, "destino_final": final,
-            "tipo": "gupy" if plat == "gupy" else (plat if plat else "sem_link"),
-            "repetida_gupy": bool(par), "par_gupy": par and f"{par['titulo']} | {par['empresa']}",
-            "dominio": urlparse(final).netloc if final else None,
-        })
+        v["gupy_base"] = any(mesma_empresa(v["empresa"], g["empresa"]) and mesmo_cargo(v["titulo"], g["titulo"]) for g in base)
+        v["e_gupy"] = bool(v["gupy_busca"] or v["gupy_base"])
 
-    total = len(saida)
-    com_link = sum(1 for s in saida if s["link_candidatura"])
-    pelo_link = sum(1 for s in saida if s["tipo"] == "gupy")
-    pelo_cruz = sum(1 for s in saida if s["repetida_gupy"])
-    so_cruz = sum(1 for s in saida if s["repetida_gupy"] and s["tipo"] != "gupy")
-    sairiam = sum(1 for s in saida if s["tipo"] == "gupy" or s["repetida_gupy"])
-
+    n = len(vagas)
+    c = Counter(v["botao"] for v in vagas)
+    ext = [v for v in vagas if v["botao"] != "easy_apply"]
     print("\n=== RESULTADO ===")
-    print(f"Buscas com erro/bloqueio: {bloqueios} de {len(TERMOS) * len(LOCAIS)}")
-    print(f"Vagas unicas: {total}")
-    print(f"Com link de candidatura externo: {com_link} | sem link (Easy Apply ou nao informado): {total - com_link}")
-    print(f"Gupy pelo link: {pelo_link}")
-    print(f"Gupy pela comparacao empresa+cargo: {pelo_cruz} (so por ela, sem o link: {so_cruz})")
-    print(f"Sairiam por serem da Gupy: {sairiam} | ficariam: {total - sairiam}")
-    print("\nDestinos (plataforma):")
-    for k, n in Counter(s["tipo"] for s in saida).most_common():
-        print(f"  {k:16} {n}")
-    print("\nDominios de 'outra':")
-    for k, n in Counter(s["dominio"] for s in saida if s["tipo"] == "outra").most_common(25):
-        print(f"  {k:40} {n}")
-    print("\nAmostra Gupy pelo link:")
-    for s in [s for s in saida if s["tipo"] == "gupy"][:8]:
-        print(f"  {s['titulo'][:45]:45} | {str(s['empresa'])[:22]:22} | {s['destino_final'][:70]}")
-    print("\nAmostra so pela comparacao:")
-    for s in [s for s in saida if s["repetida_gupy"] and s["tipo"] != "gupy"][:8]:
-        print(f"  {s['titulo'][:45]:45} | {str(s['empresa'])[:22]:22} | tipo={s['tipo']} | {s['par_gupy'][:50]}")
+    print(f"Vagas: {n}")
+    print(f"Botao: easy_apply={c['easy_apply']} externa={c['externa']} desconhecida={c['desconhecida']} bloqueada(429)={c['bloqueada']}")
+    print(f"Externas/sem resposta verificadas na Gupy: {len(ext)}")
+    print(f"  achadas pela busca na Gupy: {sum(1 for v in ext if v['gupy_busca'])}")
+    print(f"  achadas na base do garimpo: {sum(1 for v in vagas if v['gupy_base'])}")
+    print(f"Sairiam por serem da Gupy: {sum(1 for v in vagas if v['e_gupy'])} | ficariam: {sum(1 for v in vagas if not v['e_gupy'])}")
+    print(f"  das que ficam: easy_apply={sum(1 for v in vagas if not v['e_gupy'] and v['botao'] == 'easy_apply')} "
+          f"outras plataformas={sum(1 for v in vagas if not v['e_gupy'] and v['botao'] != 'easy_apply')}")
+    print("\nAmostra das identificadas como Gupy:")
+    for v in [v for v in vagas if v["e_gupy"]][:15]:
+        print(f"  {v['titulo'][:42]:42} | {str(v['empresa'])[:20]:20} | {v['botao']:11} | {(v['gupy_busca'] or 'base')[:70]}")
+    print("\nAmostra das externas que NAO sao Gupy:")
+    for v in [v for v in ext if not v["e_gupy"]][:15]:
+        print(f"  {v['titulo'][:42]:42} | {str(v['empresa'])[:20]:20} | {v['botao']}")
 
     os.makedirs("saida", exist_ok=True)
     with open("saida/teste_linkedin.json", "w", encoding="utf-8") as f:
-        json.dump(saida, f, ensure_ascii=False, indent=1)
+        json.dump(vagas, f, ensure_ascii=False, indent=1, default=str)
 
 
 if __name__ == "__main__":
