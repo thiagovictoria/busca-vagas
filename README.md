@@ -47,3 +47,9 @@ No ar em https://thiagovictoria.github.io/busca-vagas-painel/
 ## Aviso no Telegram
 
 Ao final de cada coleta, o `robo/avisar.py` manda uma mensagem no Telegram com todas as vagas novas avaliadas pela IA (candidatar, avaliar e pular), menos as eliminadas, as encerradas e as descartadas no painel. Uma mensagem por vaga (maior nota primeiro), com os botões "Ver na Gupy" e "Abrir no painel"; sem vagas novas, nada é enviado. Usa os secrets `TELEGRAM_TOKEN` e `TELEGRAM_CHAT_ID`. Para conferir, rode o workflow **Teste do aviso no Telegram** em Actions.
+
+### Botão "✅ Inscrito" no Telegram
+
+Cada aviso tem os botões "Ver na Gupy" e "✅ Inscrito". O toque no "Inscrito" é recebido pela função `telegram` do Supabase (`supabase/functions/telegram`), que marca a vaga como **Em análise** (igual ao site; no histórico aparece "você · Telegram") e apaga a mensagem. Marcando a inscrição pelo site, o banco avisa a mesma função e a mensagem também some (`supabase/005_telegram.sql`). O Telegram só deixa apagar mensagens com até 48 h; as mais antigas são editadas para "✅ Inscrito" e perdem os botões.
+
+Para publicar ou atualizar a função: Actions → **Publicar funcao do Telegram** → Run workflow. Precisa do secret `SUPABASE_ACCESS_TOKEN` (token pessoal do Supabase), além de `TELEGRAM_TOKEN`, `TELEGRAM_CHAT_ID` e `SUPABASE_SECRET_KEY`.
