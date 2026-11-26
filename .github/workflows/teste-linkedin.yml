@@ -7,6 +7,9 @@ on:
       horas:
         description: 'Vagas publicadas nas ultimas N horas'
         default: '48'
+      script:
+        description: teste_linkedin ou diag_linkedin
+        default: teste_linkedin
       por_busca:
         description: 'Maximo de vagas por busca (termo x local)'
         default: '25'
@@ -26,7 +29,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt python-jobspy
-      - run: python robo/teste_linkedin.py
+      - run: python robo/${{ inputs.script }}.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
