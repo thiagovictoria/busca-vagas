@@ -1,0 +1,35 @@
+name: Teste LinkedIn (origem das vagas)
+
+# So leitura: busca vagas no LinkedIn e mede quantas levam para a Gupy. Nao grava nada.
+on:
+  workflow_dispatch:
+    inputs:
+      horas:
+        description: 'Vagas publicadas nas ultimas N horas'
+        default: '48'
+      por_busca:
+        description: 'Maximo de vagas por busca (termo x local)'
+        default: '25'
+
+jobs:
+  teste:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      SUPABASE_URL: https://mjayohnvehotudjdmbwt.supabase.co
+      SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+      HORAS: ${{ inputs.horas }}
+      POR_BUSCA: ${{ inputs.por_busca }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt python-jobspy
+      - run: python robo/teste_linkedin.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: teste_linkedin
+          path: saida/teste_linkedin.json
+          if-no-files-found: ignore
