@@ -4,7 +4,10 @@ Aviso no Telegram quando aparecem vagas novas.
 Chamado pelo match.py ao final de cada execucao, com as vagas que acabaram de ser avaliadas.
 Avisa todas as vagas avaliadas (candidatar, avaliar e pular), menos as eliminadas,
 as encerradas na plataforma e as que voce ja descartou no painel.
-Manda UMA MENSAGEM POR VAGA (maior nota primeiro), com botoes "Ver na Gupy" e "Abrir no painel".
+Manda UMA MENSAGEM POR VAGA (maior nota primeiro), com botoes "Ver na Gupy" e "✅ Inscrito".
+O botao "Inscrito" e tratado pela funcao "telegram" do Supabase (supabase/functions/telegram),
+que marca a vaga como "Em analise" e apaga a mensagem. O numero de cada mensagem fica na tabela
+telegram_avisos, para a mensagem sumir tambem quando a inscricao e marcada pelo site.
 Todas chegam com som. Se nao houver nada novo, nao manda nada.
 
 Variaveis (no GitHub: secrets TELEGRAM_TOKEN e TELEGRAM_CHAT_ID). Sem elas, nao faz nada.
@@ -39,12 +42,14 @@ def enviar(texto, botoes=None, silencioso=False):
     token, chat = os.environ["TELEGRAM_TOKEN"], os.environ["TELEGRAM_CHAT_ID"]
     corpo = {"chat_id": chat, "text": texto, "parse_mode": "HTML", "disable_web_page_preview": True,
              "disable_notification": silencioso}
-    if botoes:
-        corpo["reply_markup"] = {"inline_keyboard": [[{"text": t, "url": u} for t, u in botoes]]}
+    if botoes:  # (texto, url) abre link; (texto, None, dados) e botao de acao
+        corpo["reply_markup"] = {"inline_keyboard": [[
+            {"text": b[0], "url": b[1]} if b[1] else {"text": b[0], "callback_data": b[2]} for b in botoes]]}
     r = requests.post(f"https://api.telegram.org/bot{token}/sendMessage", timeout=30, json=corpo)
     if not r.ok:
         # nunca imprime o token: so o status e a descricao do Telegram
         raise RuntimeError(f"Telegram respondeu {r.status_code}: {r.json().get('description', '')}")
+    return r.json()["result"]["message_id"]
 
 
 def local(v):
@@ -74,8 +79,21 @@ def montar(v):
               f'<b>{e(v.get("titulo"))}</b>', detalhes]
     if quando(v):
         linhas.append(f"<i>{quando(v)}</i>")
-    botoes = ([("Ver na Gupy", v["link"])] if v.get("link") else []) + [("Abrir no painel", PAINEL)]
+    botoes = ([("Ver na Gupy", v["link"])] if v.get("link") else []) + [("✅ Inscrito", None, f"insc:{v.get('chave_unica') or 'teste'}")]
     return "\n".join(linhas), botoes
+
+
+def guardar_mensagens(enviadas):
+    """Guarda {chave_unica: message_id} para a funcao do Telegram apagar a mensagem depois."""
+    if not enviadas:
+        return
+    try:
+        from banco import Supabase
+        chat = os.environ["TELEGRAM_CHAT_ID"]
+        Supabase().upsert("telegram_avisos", [{"chave_unica": c, "chat_id": chat, "message_id": m}
+                                              for c, m in enviadas.items()])
+    except Exception as e:
+        print(f"Aviso no Telegram: nao consegui guardar os numeros das mensagens ({e})")
 
 
 def descartadas(chaves):
@@ -105,22 +123,22 @@ def avisar_novas(vagas):
         print("Aviso no Telegram: nenhuma vaga nova para avisar.")
         return
     novas.sort(key=lambda v: -(v.get("nota_match") or 0))
-    enviadas = 0
+    enviadas = {}
     for v in novas[:MAX_POR_COLETA]:
         try:
             texto, botoes = montar(v)
-            enviar(texto, botoes)
-            enviadas += 1
+            enviadas[v["chave_unica"]] = enviar(texto, botoes)
         except Exception as e:
             print(f"Aviso no Telegram: FALHOU em {v.get('chave_unica')} ({e})")
         time.sleep(1.1)  # o Telegram aceita ~1 mensagem por segundo no mesmo chat
     resto = len(novas) - MAX_POR_COLETA
     if resto > 0:
         try:
-            enviar(f"+ {resto} outras vagas novas nesta coleta. Veja no painel.", [("Abrir no painel", PAINEL)])
+            enviar(f"+ {resto} outras vagas novas nesta coleta. Veja no painel.", [("Abrir o painel", PAINEL)])
         except Exception as e:
             print(f"Aviso no Telegram: FALHOU no resumo ({e})")
-    print(f"Aviso no Telegram: {enviadas} de {len(novas)} vagas enviadas.")
+    guardar_mensagens(enviadas)
+    print(f"Aviso no Telegram: {len(enviadas)} de {len(novas)} vagas enviadas.")
 
 
 if __name__ == "__main__":
@@ -138,7 +156,7 @@ if __name__ == "__main__":
                    {"titulo": "Analista de Pricing Pl (exemplo)", "empresa": "Mais Uma", "cidade": "Rio de Janeiro",
                     "modalidade": "hybrid", "link": PAINEL, "nota_match": 41, "match_recomendacao": "pular",
                     "publicado_em": agora}]
-        enviar("✅ Teste do Garimpo: novo formato dos avisos (uma mensagem por vaga).")
+        enviar("✅ Teste do Garimpo: toque em \"✅ Inscrito\" numa das vagas de exemplo; ela deve sumir.")
         for v in exemplo:
             time.sleep(1.1)
             texto, botoes = montar(v)

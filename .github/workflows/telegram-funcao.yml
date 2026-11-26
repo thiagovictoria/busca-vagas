@@ -1,0 +1,41 @@
+name: Publicar funcao do Telegram
+
+# Publica a funcao "telegram" no Supabase (botao "Inscrito" das mensagens) e liga o webhook do bot.
+# Rodar manualmente sempre que supabase/functions/telegram mudar.
+on:
+  workflow_dispatch:
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      REF: mjayohnvehotudjdmbwt
+    steps:
+      - uses: actions/checkout@v5
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Segredos da funcao
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GARIMPO_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: |
+          SEGREDO=$(openssl rand -hex 24)
+          echo "::add-mask::$SEGREDO"
+          echo "SEGREDO=$SEGREDO" >> "$GITHUB_ENV"
+          supabase secrets set --project-ref "$REF" \
+            TELEGRAM_TOKEN="$TELEGRAM_TOKEN" TELEGRAM_CHAT_ID="$TELEGRAM_CHAT_ID" \
+            TELEGRAM_WEBHOOK_SECRET="$SEGREDO" GARIMPO_SECRET_KEY="$GARIMPO_SECRET_KEY"
+      - name: Publicar funcao
+        run: supabase functions deploy telegram --project-ref "$REF" --no-verify-jwt --use-api
+      - name: Ligar webhook do bot
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+        run: |
+          curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_TOKEN}/setWebhook" \
+            -H 'content-type: application/json' \
+            -d "{\"url\":\"https://${REF}.supabase.co/functions/v1/telegram\",\"secret_token\":\"${SEGREDO}\",\"allowed_updates\":[\"callback_query\"]}" \
+            | python3 -c "import sys,json; r=json.load(sys.stdin); print('webhook:', r.get('ok'), r.get('description','')); sys.exit(0 if r.get('ok') else 1)"
