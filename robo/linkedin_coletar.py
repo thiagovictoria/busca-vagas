@@ -1,202 +1,206 @@
 """
-Coleta LinkedIn (sem login) - roda no GitHub junto com a coleta da Gupy, de hora em hora.
+Coleta LinkedIn com JobSpy (sem login) - roda no GitHub junto com a coleta da Gupy.
 
-1. Faz as MESMAS buscas do garimpo (termos x Rio/Curitiba/BH/remoto) na busca publica do LinkedIn,
-   vagas das ultimas HORAS_BUSCA horas.
-2. Grava as vagas novas na tabela linkedin_vagas (separada do painel).
-3. Para cada vaga nova, le a pagina publica (uma unica visita) e grava:
-   - o tipo do botao: easy_apply (Candidatura simplificada) | externa (site da empresa) | desconhecida
-   - a descricao completa da vaga, o nivel de experiencia e o tipo de emprego.
-4. Confere a saude da coleta e avisa no Telegram se algo mudou (robo/alertas.py).
-O link de destino do botao so aparece logado: quem preenche e o notebook (robo/acer/linkedin_links.py).
+Mesma logica do garimpo (robo/coletar_vagas.py):
+- Termos e locais iguais (9 termos x Rio / Curitiba / BH / remoto no Brasil).
+- Seg-sex, 09h-21h, de hora em hora (despertador do Supabase).
+- Periodo: 48 h para tras (72 h na segunda as 09h). Vaga ja gravada nao e duplicada.
+- Filtro de cidade: presencial/hibrida fora de Rio, Curitiba e BH fica gravada, mas eliminada ('local').
+- Contrato: so "Tempo integral" e "Contrato" no proprio filtro do LinkedIn (f_JT=F,C).
+
+Para cada vaga NOVA, uma visita a pagina publica (pelo JobSpy) traz descricao completa, senioridade,
+tipo de emprego, funcao e setores. O botao e a hora exata ficam para o notebook (robo/acer/linkedin_links.py).
+Problemas (bloqueio, formato mudou, notebook parado) viram alertas no Telegram (robo/alertas.py).
+
+Carga de datas especificas:  python robo/linkedin_coletar.py --desde 2026-11-25 --ate 2026-11-26
 """
 
-import html
+import argparse
 import os
-import re
+import random
 import sys
 import time
-from datetime import datetime, timedelta, timezone
-from urllib.parse import quote
+from collections import Counter
+from datetime import date, datetime, timedelta, timezone
 
-import requests
+from jobspy.linkedin import LinkedIn
+from jobspy.linkedin.constant import headers as LI_HEADERS
+from jobspy.model import ScraperInput
+from jobspy.util import RequestsRotating, create_session
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from banco import Supabase, filtro_em  # noqa: E402
-from coletar_vagas import TERMOS  # noqa: E402  (mesmos termos da coleta Gupy)
 from alertas import alertar  # noqa: E402
+from banco import Supabase, filtro_em  # noqa: E402
+from coletar_vagas import CIDADES_PERMITIDAS, TERMOS, normalizar  # noqa: E402  (iguais ao garimpo)
 
-LOCAIS = [  # (consulta, location do LinkedIn, remoto)
+BRT = timezone(timedelta(hours=-3))
+LOCAIS = [  # (tag do garimpo, location do LinkedIn, remoto)
     ("rio", "Rio de Janeiro, Brazil", False),
     ("curitiba", "Curitiba, Brazil", False),
     ("bh", "Belo Horizonte, Brazil", False),
     ("remoto", "Brazil", True),
 ]
-HORAS_BUSCA = int(os.environ.get("LINKEDIN_HORAS") or 48)
-PAGINAS = 2           # 25 vagas por pagina
-UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
-                    "Chrome/131.0 Safari/537.36", "Accept-Language": "pt-BR,pt;q=0.9"}
-BASE = "https://www.linkedin.com/jobs-guest/jobs/api"
+HORAS_BUSCA, HORAS_SEGUNDA_9H = 48, 72
+POR_BUSCA = 100           # maximo de vagas por busca (4 paginas)
 
 
-def pegar(url, tentativas=3):
-    for i in range(tentativas):
-        try:
-            r = requests.get(url, headers=UA, timeout=25)
-            if r.status_code == 200:
-                return r.text
-        except requests.RequestException:
-            pass
-        time.sleep(10 * (i + 1))
-    return None
+class LinkedInGarimpo(LinkedIn):
+    """JobSpy + filtros do LinkedIn que ele nao repassa: remoto (f_WT=2) e contrato (f_JT=F,C)."""
+    remoto = False
+
+    def _search_params(self):
+        p = super()._search_params()
+        p["f_JT"] = "F,C"                 # tempo integral + contrato (no lugar de CLT/PJ)
+        if self.remoto:
+            p["f_WT"] = "2"
+        return p
 
 
-def limpo(t):
-    return html.unescape(re.sub(r"<[^>]+>", "", t or "")).strip()
+def horas_busca(agora, desde):
+    if desde:
+        inicio = datetime.combine(desde, datetime.min.time(), BRT)
+        return int((agora - inicio).total_seconds() // 3600) + 1
+    return HORAS_SEGUNDA_9H if (agora.weekday() == 0 and agora.hour == 9) else HORAS_BUSCA
 
 
-def buscar():
-    vagas = {}
-    falhas = 0
+def buscar(horas):
+    vagas, falhas, avisos = {}, [], 0
     for termo in TERMOS:
-        for consulta, local, remoto in LOCAIS:
-            for pagina in range(PAGINAS):
-                url = (f"{BASE}/seeMoreJobPostings/search?keywords={quote(termo)}&location={quote(local)}"
-                       f"&f_TPR=r{HORAS_BUSCA * 3600}&start={pagina * 25}" + ("&f_WT=2" if remoto else ""))
-                txt = pegar(url)
-                if txt is None:
-                    falhas += 1
-                    break
-                cartoes = re.split(r"<li[ >]", txt)[1:]
-                for c in cartoes:
-                    jid = re.search(r"urn:li:jobPosting:(\d+)", c)
-                    if not jid:
-                        continue
-                    jid = jid.group(1)
-                    data = re.search(r'datetime="([0-9-]+)"', c)
-                    vagas.setdefault(jid, {
-                        "job_id": jid,
-                        "titulo": limpo((re.search(r'base-search-card__title[^>]*>(.*?)</h3>', c, re.S) or [None, ""])[1]),
-                        "empresa": limpo((re.search(r'base-search-card__subtitle[^>]*>(.*?)</h4>', c, re.S) or [None, ""])[1]),
-                        "local": limpo((re.search(r'job-search-card__location[^>]*>(.*?)</span>', c, re.S) or [None, ""])[1]),
-                        "remoto": remoto,
-                        "publicado_em": f"{data.group(1)}T00:00:00-03:00" if data else None,
-                        "termo": termo,
-                        "consulta": consulta,
-                        "link_linkedin": f"https://www.linkedin.com/jobs/view/{jid}/",
-                    })
-                if len(cartoes) < 25:
-                    break
-                time.sleep(2)
-            time.sleep(3)
-    return list(vagas.values()), falhas
+        for tag, local, remoto in LOCAIS:
+            li = LinkedInGarimpo()
+            li.remoto = remoto
+            try:
+                posts = li.scrape(ScraperInput(site_name=["linkedin"], search_term=termo, location=local,
+                                               hours_old=horas, results_wanted=POR_BUSCA, verbose=0))
+            except Exception as e:
+                posts, li.error = [], str(e)
+            if li.error:
+                falhas.append(f"{termo} | {tag}: {li.error}")
+            avisos += sum(1 for w in li.warnings if "skipping job" in w)
+            for p in posts:
+                jid = p.id.replace("li-", "")
+                v = vagas.setdefault(jid, {
+                    "job_id": jid, "titulo": p.title, "empresa": p.company,
+                    "cidade": p.location.city if p.location else None,
+                    "estado": p.location.state if p.location else None,
+                    "local_texto": p.location.display_location() if p.location else None,
+                    "remoto": False, "publicado_dia": p.date_posted.isoformat() if p.date_posted else None,
+                    "termos_busca": [], "consultas": [], "link_linkedin": f"https://www.linkedin.com/jobs/view/{jid}/",
+                })
+                v["remoto"] = v["remoto"] or remoto
+                if termo not in v["termos_busca"]:
+                    v["termos_busca"].append(termo)
+                if tag not in v["consultas"]:
+                    v["consultas"].append(tag)
+            time.sleep(random.uniform(2, 4))
+    return vagas, falhas, avisos
 
 
-def texto_html(trecho):
-    """HTML da descricao -> texto com quebras de linha."""
-    t = re.sub(r"<br\s*/?>|</p>|</li>|</h\d>|</div>", "\n", trecho or "", flags=re.I)
-    t = re.sub(r"<li[^>]*>", "• ", t, flags=re.I)
-    t = html.unescape(re.sub(r"<[^>]+>", "", t))
-    return re.sub(r"\n\s*\n+", "\n\n", "\n".join(l.strip() for l in t.splitlines())).strip()
+def filtro_garimpo(v):
+    """Mesma regra do garimpo: nao remota e fora de Rio/Curitiba/BH -> eliminada por local."""
+    if v["remoto"] or normalizar(v.get("cidade")) in CIDADES_PERMITIDAS:
+        return True, None
+    return False, "local"
 
 
-def detalhes(jid):
-    """Uma visita a pagina publica da vaga: tipo do botao, descricao e criterios."""
-    txt = pegar(f"{BASE}/jobPosting/{jid}", tentativas=2)
-    if txt is None:
-        return None
-    if "offsite-apply" in txt:
-        botao = "externa"
-    elif "apply-link-onsite" in txt:
-        botao = "easy_apply"
-    else:
-        botao = "desconhecida"
-    desc = re.search(r'class="show-more-less-html__markup[^"]*"[^>]*>(.*?)</div>', txt, re.S)
-    crit = {limpo(k).lower(): limpo(v) for k, v in re.findall(
-        r'description__job-criteria-subheader[^>]*>(.*?)</h3>.*?description__job-criteria-text[^>]*>(.*?)</span>',
-        txt, re.S)}
-    pega = lambda *chaves: next((v for k, v in crit.items() if any(c in k for c in chaves)), None)
-    return {"tipo_botao": botao,
-            "descricao": texto_html(desc.group(1))[:20000] if desc else None,
-            "senioridade": pega("nível", "nivel", "seniority"),
-            "tipo_emprego": pega("tipo de emprego", "employment")}
+def detalhes(sessao_li, jid):
+    """Pagina publica da vaga (parser do JobSpy): descricao e criterios. {} se bloqueou."""
+    d = sessao_li._fetch_details(jid)
+    if not d:
+        return {}
+    tipo = d.get("job_type") or []
+    return {"descricao": d.get("description"),
+            "senioridade": d.get("job_level"),
+            "tipo_emprego": ", ".join(getattr(t, "name", str(t)).lower() for t in tipo) or None,
+            "funcao": d.get("job_function"),
+            "setores": d.get("company_industry")}
 
 
-def checar_saude(banco, vagas, falhas, novas):
-    """Avisa no Telegram quando algo foge do normal (no maximo 1 aviso de cada tipo a cada 6 h)."""
-    total = len(TERMOS) * len(LOCAIS)
-    if falhas >= total * 0.5:
-        alertar("li_bloqueio", f"⚠️ LinkedIn: {falhas} de {total} buscas falharam nesta coleta "
-                               "(bloqueio do LinkedIn ou mudanca no endereco da busca).")
+def checar_saude(banco, vagas, falhas, avisos, novas, total_buscas):
+    """Alertas no Telegram (cada tipo no maximo 1 vez a cada 6 h)."""
+    if len(falhas) >= total_buscas * 0.5:
+        alertar("li_bloqueio", f"⚠️ LinkedIn (JobSpy): {len(falhas)} de {total_buscas} buscas falharam.\n"
+                               f"Exemplo: {falhas[0][:200]}")
     elif not vagas:
-        alertar("li_zero", "⚠️ LinkedIn: a busca respondeu, mas nao veio nenhuma vaga. "
+        alertar("li_zero", "⚠️ LinkedIn (JobSpy): as buscas responderam, mas nao veio nenhuma vaga. "
                            "O formato da busca publica pode ter mudado.")
-    if vagas:
-        ruins = sum(1 for v in vagas if not v.get("titulo") or not v.get("empresa"))
-        if ruins > len(vagas) * 0.3:
-            alertar("li_cartao", f"⚠️ LinkedIn: {ruins} de {len(vagas)} vagas vieram sem cargo ou empresa. "
-                                 "O formato da lista de vagas mudou.")
+    if avisos and avisos > max(5, len(vagas) * 0.3):
+        alertar("li_cartao", f"⚠️ LinkedIn (JobSpy): {avisos} vagas da lista foram ignoradas por falta de cargo/"
+                             "empresa/local. O formato da lista mudou (atualizar o JobSpy?).")
     if len(novas) >= 5:
-        lidas = [v for v in novas if v.get("tipo_botao")]
+        lidas = [v for v in novas if v.get("_lida")]
         if len(lidas) < len(novas) * 0.5:
-            alertar("li_detalhe", f"⚠️ LinkedIn: so {len(lidas)} de {len(novas)} paginas de vaga abriram "
+            alertar("li_detalhe", f"⚠️ LinkedIn (JobSpy): so {len(lidas)} de {len(novas)} paginas de vaga abriram "
                                   "(bloqueio do LinkedIn).")
-        elif len(lidas) >= 5:
-            com_desc = sum(1 for v in lidas if v.get("descricao"))
-            desconh = sum(1 for v in lidas if v["tipo_botao"] == "desconhecida")
-            if com_desc < len(lidas) * 0.7:
-                alertar("li_descricao", f"⚠️ LinkedIn: so {com_desc} de {len(lidas)} vagas vieram com descricao. "
-                                        "O formato da pagina da vaga mudou.")
-            if desconh > len(lidas) * 0.5:
-                alertar("li_botao", f"⚠️ LinkedIn: em {desconh} de {len(lidas)} vagas nao deu para saber o tipo "
-                                    "do botao. O formato do botao mudou.")
-    # Acer parado: vagas externas encontradas ha mais de 3 h e nunca lidas pelo notebook (11h-22h)
-    if 11 <= datetime.now(timezone(timedelta(hours=-3))).hour <= 22:
+        elif sum(1 for v in lidas if v.get("descricao")) < len(lidas) * 0.7:
+            alertar("li_descricao", f"⚠️ LinkedIn (JobSpy): poucas vagas vieram com descricao "
+                                    f"({sum(1 for v in lidas if v.get('descricao'))} de {len(lidas)}). "
+                                    "O formato da pagina da vaga mudou (atualizar o JobSpy?).")
+    # Acer parado: vagas aprovadas esperando o notebook ha mais de 3 h (seg-sex, 12h-21h)
+    agora = datetime.now(BRT)
+    if agora.weekday() < 5 and 12 <= agora.hour <= 21:
         limite = (datetime.now(timezone.utc) - timedelta(hours=3)).isoformat()
         paradas = banco.selecionar("linkedin_vagas", "job_id", filtros={
-            "tipo_botao": "eq.externa", "link_lido_em": "is.null", "encontrado_em": f"lt.{limite}"})
+            "passou_filtro": "is.true", "acer_lido_em": "is.null", "encontrado_em": f"lt.{limite}"})
         if len(paradas) >= 5:
-            alertar("acer_parado", f"⚠️ Notebook: {len(paradas)} vagas do LinkedIn esperam ha mais de 3 h pelo "
-                                   "link do botao. O Acer pode estar desligado, sem internet ou com erro.", horas=12)
+            alertar("acer_parado", f"⚠️ Notebook: {len(paradas)} vagas do LinkedIn esperam ha mais de 3 h pelo Acer "
+                                   "(botao e hora). Ele pode estar desligado, sem internet ou com erro.", horas=12)
 
 
 def main():
-    banco = Supabase()
-    vagas, falhas = buscar()
-    print(f"LinkedIn: {len(vagas)} vagas unicas nas buscas ({falhas} buscas falharam)")
-    if not vagas:
-        checar_saude(banco, vagas, falhas, [])
-        return
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--desde", default=os.environ.get("LINKEDIN_DESDE") or None)
+    ap.add_argument("--ate", default=os.environ.get("LINKEDIN_ATE") or None)
+    op = ap.parse_args()
+    desde = date.fromisoformat(op.desde) if op.desde else None
+    ate = date.fromisoformat(op.ate) if op.ate else None
 
-    ids = [v["job_id"] for v in vagas]
+    banco = Supabase()
+    agora = datetime.now(BRT)
+    horas = horas_busca(agora, desde)
+    total_buscas = len(TERMOS) * len(LOCAIS)
+    print(f"LinkedIn: buscando vagas das ultimas {horas} h"
+          + (f" (dias {desde} a {ate or agora.date()})" if desde else ""), flush=True)
+
+    vagas, falhas, avisos = buscar(horas)
+    if desde:  # carga por datas: so os dias pedidos
+        fim = ate or agora.date()
+        vagas = {k: v for k, v in vagas.items()
+                 if v["publicado_dia"] and desde <= date.fromisoformat(v["publicado_dia"]) <= fim}
+    lista = list(vagas.values())
+    print(f"LinkedIn: {len(lista)} vagas unicas | {len(falhas)} buscas falharam | {avisos} cartoes ignorados")
+    for f in falhas[:5]:
+        print("   falha:", f[:160])
+
     ja = set()
+    ids = [v["job_id"] for v in lista]
     for i in range(0, len(ids), 150):
         ja |= {l["job_id"] for l in banco.selecionar("linkedin_vagas", "job_id",
                                                       filtros={"job_id": filtro_em(ids[i:i + 150])})}
-    novas = [v for v in vagas if v["job_id"] not in ja]
-    print(f"LinkedIn: {len(novas)} vagas novas")
+    novas = [v for v in lista if v["job_id"] not in ja]
+    print(f"LinkedIn: {len(novas)} vagas novas", flush=True)
 
-    vazio = {"tipo_botao": None, "descricao": None, "senioridade": None, "tipo_emprego": None}
-    for v in novas:
-        v.update(detalhes(v["job_id"]) or vazio)
-        time.sleep(1.5)
-    banco.upsert("linkedin_vagas", novas, conflito="job_id", ignorar_existentes=True)
+    sessao = LinkedInGarimpo()                                      # sessao do JobSpy so para as paginas
+    sessao.scraper_input = ScraperInput(site_name=["linkedin"], fetch_description=True, verbose=0)
+    sessao.session = create_session(RequestsRotating(None, clear_cookies=True), sessao.scraper_input, LI_HEADERS)
+    vazio = {"descricao": None, "senioridade": None, "tipo_emprego": None, "funcao": None, "setores": None}
+    for i, v in enumerate(novas, 1):
+        v["passou_filtro"], v["motivo_descarte"] = filtro_garimpo(v)
+        d = detalhes(sessao, v["job_id"])
+        v["_lida"] = bool(d)
+        v.update({**vazio, **d})
+        time.sleep(random.uniform(1.5, 3))
+        if i % 25 == 0:
+            print(f"   detalhes {i}/{len(novas)}", flush=True)
 
-    # vagas recentes ainda sem botao ou sem descricao (bloqueio numa rodada anterior)
-    pendentes = banco.selecionar("linkedin_vagas", "job_id", filtros={
-        "or": "(tipo_botao.is.null,descricao.is.null)",
-        "encontrado_em": f"gte.{(datetime.now(timezone.utc) - timedelta(days=3)).isoformat()}"})[:60]
-    for p in pendentes:
-        d = detalhes(p["job_id"])
-        if d:
-            banco.atualizar("linkedin_vagas", {"job_id": f"eq.{p['job_id']}"}, {k: v for k, v in d.items() if v})
-        time.sleep(1.5)
-    print(f"LinkedIn: {len(pendentes)} vagas antigas completadas (botao/descricao)")
+    gravar = [{k: x for k, x in v.items() if not k.startswith("_")} for v in novas]
+    banco.upsert("linkedin_vagas", gravar, conflito="job_id", ignorar_existentes=True)
 
-    from collections import Counter
-    print("LinkedIn: botoes das novas:", dict(Counter(v["tipo_botao"] for v in novas)))
-    print("LinkedIn: novas com descricao:", sum(1 for v in novas if v.get("descricao")), "de", len(novas))
-    checar_saude(banco, vagas, falhas, novas)
+    print("LinkedIn: aprovadas:", sum(v["passou_filtro"] for v in novas),
+          "| eliminadas (local):", sum(not v["passou_filtro"] for v in novas),
+          "| com descricao:", sum(1 for v in novas if v.get("descricao")),
+          "| por dia:", dict(Counter(v["publicado_dia"] for v in novas)))
+    checar_saude(banco, lista, falhas, avisos, novas, total_buscas)
 
 
 if __name__ == "__main__":

@@ -10,6 +10,12 @@ on:
       script:
         description: teste_linkedin ou diag_linkedin
         default: teste_linkedin
+      desde:
+        description: 'linkedin_coletar - carga a partir do dia (AAAA-MM-DD)'
+        default: ''
+      ate:
+        description: 'linkedin_coletar - ate o dia (AAAA-MM-DD)'
+        default: ''
       por_busca:
         description: 'Maximo de vagas por busca (termo x local)'
         default: '25'
@@ -23,6 +29,8 @@ jobs:
       SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
       HORAS: ${{ inputs.horas }}
       POR_BUSCA: ${{ inputs.por_busca }}
+      LINKEDIN_DESDE: ${{ inputs.desde }}
+      LINKEDIN_ATE: ${{ inputs.ate }}
       TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
       TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
     steps:
