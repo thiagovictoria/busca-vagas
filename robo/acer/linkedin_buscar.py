@@ -47,16 +47,18 @@ BRT = timezone(timedelta(hours=-3))
 TERMOS = ["economista", "analista de dados", "analista de BI", "business intelligence", "analista financeiro",
           "FP&A", "planejamento financeiro", "inteligência econômica", "analista econômico"]
 CIDADES_PERMITIDAS = {"rio de janeiro", "curitiba", "belo horizonte"}
-LOCAIS = [("rio", "Rio de Janeiro, Brazil", False), ("curitiba", "Curitiba, Brazil", False),
-          ("bh", "Belo Horizonte, Brazil", False), ("remoto", "Brazil", True)]
+CONSULTA = " OR ".join(f'"{t}"' if " " in t else t for t in TERMOS)
 
 HORAS_MIN, HORAS_MAX, FOLGA = 3, 72, 2
-POR_BUSCA = 100
-LIMITE_BUSCA_S = 90             # uma busca/pagina sem resposta e abortada
-LIMITE_BUSCAS_S = 15 * 60       # etapa de buscas
-LIMITE_GERAL_S = 40 * 60        # execucao inteira (o cron roda de hora em hora)
-PAUSA_BUSCA = (6, 12)           # segundos entre buscas (mais calmo que no GitHub)
-PAUSA_PAGINA = (3, 7)           # segundos entre paginas de vaga
+# O LinkedIn aceita poucos pedidos sem login por IP (diagnostico: ~5 buscas seguidas e depois 429).
+# Por isso: os 9 termos numa busca so (com OR), 2 buscas por hora e ritmo de pessoa.
+BUSCAS = [("brasil", "Brazil", False), ("remoto", "Brazil", True)]
+MAX_PAGINAS = 30                # 10 vagas por pagina
+LIMITE_BUSCA_S = 90             # um pedido sem resposta e abortado
+LIMITE_GERAL_S = 50 * 60        # execucao inteira (o cron roda de hora em hora)
+PAUSA_BUSCA = (55, 75)          # segundos entre paginas de busca
+PAUSA_VAGA = (25, 40)           # segundos entre paginas de vaga
+ESPERA_429 = 10 * 60            # ao receber 429: espera 10 min e tenta uma vez
 INICIO = time.time()
 
 
@@ -152,15 +154,44 @@ def usar_sessao_navegador():
     jobspy_li.create_session = lambda *_a, **_k: SESSAO
 
 
+class Bloqueado(Exception):
+    pass
+
+
+ULTIMO_PEDIDO = [0.0]
+BLOQUEADO = [False]
+
+
+def pedir(url, params=None, pausa=PAUSA_BUSCA):
+    """Todo pedido ao LinkedIn passa aqui: respeita a pausa desde o pedido anterior e trata o 429
+    (espera 10 min e tenta uma vez; se vier 429 de novo, para a coleta)."""
+    for tentativa in range(2):
+        falta = ULTIMO_PEDIDO[0] + random.uniform(*pausa) - time.time()
+        if falta > 0:
+            time.sleep(falta)
+        signal.alarm(LIMITE_BUSCA_S)
+        try:
+            r = SESSAO.get(url, params=params)
+        finally:
+            signal.alarm(0)
+            ULTIMO_PEDIDO[0] = time.time()
+        if r.status_code != 429:
+            return r
+        if tentativa == 0:
+            log(f"429 do LinkedIn: esperando {ESPERA_429 // 60} min para tentar de novo")
+            time.sleep(ESPERA_429)
+    BLOQUEADO[0] = True
+    raise Bloqueado("LinkedIn respondeu 429 duas vezes seguidas")
+
+
 class Gravador:
-    """Guarda a ultima pagina baixada (para ler o botao de candidatura da pagina publica)."""
+    """Sessao das paginas de vaga: passa pelo ritmo/429 e guarda a ultima pagina (para ler o botao)."""
 
     def __init__(self, sessao):
         self._s, self.ultimo = sessao, None
 
-    def get(self, *a, **k):
-        k.setdefault("timeout", 60)
-        self.ultimo = self._s.get(*a, **k)
+    def get(self, url, params=None, **_k):
+        self.ultimo = pedir(url, params, pausa=PAUSA_VAGA)
         return self.ultimo
 
     def __getattr__(self, nome):
@@ -180,47 +211,62 @@ def horas_busca(agora):
     return max(HORAS_MIN, min(HORAS_MAX, horas))
 
 
+def termos_no_titulo(titulo):
+    t = normalizar(titulo)
+    return [x for x in TERMOS if normalizar(x) in t]
+
+
 def buscar(horas):
-    vagas, falhas, feitas, bloqueado = {}, [], 0, False
-    for termo in TERMOS:
-        for tag, local, remoto in LOCAIS:
-            if time.time() - INICIO > LIMITE_BUSCAS_S:
-                falhas.append(f"{termo} | {tag}: sem tempo")
-                continue
-            bloqueado = bloqueado or (feitas >= 4 and len(falhas) == feitas and not vagas)
-            if bloqueado:
-                falhas.append(f"{termo} | {tag}: nao tentada (LinkedIn bloqueando)")
-                continue
-            feitas += 1
-            li, posts = LinkedInGarimpo(), []
-            li.remoto = remoto
-            signal.alarm(LIMITE_BUSCA_S)
+    """2 buscas (Brasil e remotas), cada uma com os 9 termos juntos, ate a ultima pagina do periodo."""
+    li = LinkedInGarimpo()
+    vagas, falhas, paginas = {}, [], 0
+    for tag, local, remoto in BUSCAS:
+        li.remoto = remoto
+        li.scraper_input = ScraperInput(site_name=["linkedin"], search_term=CONSULTA, location=local,
+                                        hours_old=horas, verbose=0)
+        params = li._search_params()
+        for pag in range(MAX_PAGINAS):
+            if BLOQUEADO[0] or time.time() - INICIO > LIMITE_GERAL_S * 0.5:
+                falhas.append(f"{tag}: interrompida na pagina {pag + 1}")
+                break
             try:
-                posts = li.scrape(ScraperInput(site_name=["linkedin"], search_term=termo, location=local,
-                                               hours_old=horas, results_wanted=POR_BUSCA, verbose=0))
+                r = pedir(f"{li.base_url}/jobs-guest/jobs/api/seeMoreJobPostings/search",
+                          {**params, "start": pag * 10})
+            except Bloqueado as e:
+                falhas.append(f"{tag}: {e}")
+                break
             except Exception as e:
-                li.error = str(e)
-            finally:
-                signal.alarm(0)
-            if li.error:
-                falhas.append(f"{termo} | {tag}: {li.error}")
-            for p in posts:
-                jid = p.id.replace("li-", "")
+                falhas.append(f"{tag} pagina {pag + 1}: {str(e)[:120]}")
+                break
+            paginas += 1
+            if r.status_code != 200:
+                falhas.append(f"{tag} pagina {pag + 1}: HTTP {r.status_code}")
+                break
+            cards = BeautifulSoup(r.text, "html.parser").find_all(class_="base-search-card")
+            for card in cards:
+                jid = str(card.get("data-entity-urn", "")).split(":")[-1]
+                if not jid:
+                    continue
+                try:
+                    p = li._process_job(card, jid)
+                except Exception:
+                    continue
                 v = vagas.setdefault(jid, {
                     "job_id": jid, "titulo": p.title, "empresa": p.company,
                     "cidade": p.location.city if p.location else None,
                     "estado": p.location.state if p.location else None,
                     "local_texto": p.location.display_location() if p.location else None,
                     "remoto": False, "publicado_dia": p.date_posted.isoformat() if p.date_posted else None,
-                    "termos_busca": [], "consultas": [], "link_linkedin": f"https://www.linkedin.com/jobs/view/{jid}/",
+                    "termos_busca": termos_no_titulo(p.title) or ["(so na descricao)"], "consultas": [],
+                    "link_linkedin": f"https://www.linkedin.com/jobs/view/{jid}/",
                 })
                 v["remoto"] = v["remoto"] or remoto
-                if termo not in v["termos_busca"]:
-                    v["termos_busca"].append(termo)
                 if tag not in v["consultas"]:
                     v["consultas"].append(tag)
-            time.sleep(random.uniform(*PAUSA_BUSCA))
-    return vagas, falhas
+            log(f"   {tag}: pagina {pag + 1} -> {len(cards)} vagas")
+            if len(cards) < 10:
+                break
+    return vagas, falhas, paginas
 
 
 def botao_publico(html):
@@ -241,17 +287,11 @@ def botao_publico(html):
 
 
 def detalhes(li, jid):
-    for tentativa in range(2):
-        signal.alarm(LIMITE_BUSCA_S)
-        try:
-            d = li._fetch_details(jid)
-        except Demorou:
-            d = {}
-        finally:
-            signal.alarm(0)
-        if d:
+    d = {}
+    for tentativa in range(2):          # o ritmo e o 429 sao tratados em pedir()
+        d = li._fetch_details(jid)
+        if d or BLOQUEADO[0]:
             break
-        time.sleep(20)
     if not d:
         return {}
     link, texto, ha = botao_publico(li.session.ultimo.text if li.session.ultimo is not None else "")
@@ -280,15 +320,16 @@ def main():
     usar_sessao_navegador()
 
     horas = horas_busca(agora)
-    total = len(TERMOS) * len(LOCAIS)
-    log(f"buscando vagas das ultimas {horas} h ({total} buscas, sem login)")
-    vagas, falhas = buscar(horas)
+    log(f"buscando vagas das ultimas {horas} h (2 buscas com os {len(TERMOS)} termos juntos, sem login)")
+    vagas, falhas, paginas = buscar(horas)
     fds = [k for k, v in vagas.items() if v["publicado_dia"] and date.fromisoformat(v["publicado_dia"]).weekday() >= 5]
     for k in fds:
         del vagas[k]
-    log(f"{len(vagas)} vagas unicas | {len(falhas)} buscas falharam | {len(fds)} de fim de semana descartadas")
+    log(f"{len(vagas)} vagas unicas em {paginas} paginas | {len(fds)} de fim de semana descartadas")
     for f in falhas[:3]:
         log(f"   falha: {f[:160]}")
+    por_termo = {t: sum(t in v["termos_busca"] for v in vagas.values()) for t in TERMOS}
+    log("   por termo no titulo: " + ", ".join(f"{t}={n}" for t, n in por_termo.items()))
 
     ja = set(fila({"acao": "existentes", "ids": list(vagas)})["ids"]) if vagas else set()
     novas = [v for k, v in vagas.items() if k not in ja]
@@ -307,7 +348,7 @@ def main():
     li.session = Gravador(SESSAO)
     lote, lidas, com_link, gupy, sem_tempo = [], 0, 0, 0, 0
     for i, v in enumerate(aprovadas, 1):
-        if time.time() - INICIO > LIMITE_GERAL_S:
+        if BLOQUEADO[0] or time.time() - INICIO > LIMITE_GERAL_S:
             sem_tempo = len(aprovadas) - i + 1
             log(f"tempo esgotado: {sem_tempo} vagas ficam para a proxima")
             break
@@ -319,18 +360,17 @@ def main():
         com_link += bool(d["link_publico"])
         gupy += bool(d["e_gupy_publico"])
         lote.append(v)
-        if len(lote) >= 20:
+        if len(lote) >= 10:
             fila({"acao": "gravar", "vagas": lote, "completar": True})
             lote = []
-        time.sleep(random.uniform(*PAUSA_PAGINA))
     if lote:
         fila({"acao": "gravar", "vagas": lote, "completar": True})
     log(f"paginas: {lidas}/{len(aprovadas)} abriram | link do botao sem login: {com_link} | Gupy: {gupy}")
 
     # Saude
-    if len(falhas) >= total * 0.5:
-        alertar("li_bloqueio", f"⚠️ LinkedIn (Acer, sem login): {len(falhas)} de {total} buscas falharam.\n"
-                               f"Exemplo: {falhas[0][:200]}")
+    if BLOQUEADO[0]:
+        alertar("li_bloqueio", "⚠️ LinkedIn (Acer, sem login): 429 duas vezes seguidas, coleta parada nesta hora.\n"
+                               + (falhas[0][:200] if falhas else ""))
     elif not vagas:
         alertar("li_zero", "⚠️ LinkedIn (Acer): as buscas responderam, mas nao veio nenhuma vaga.")
     else:
@@ -338,7 +378,7 @@ def main():
         resolver("li_zero", "LinkedIn (Acer): as buscas voltaram a trazer vagas.")
     if len(aprovadas) >= 5 and lidas < (len(aprovadas) - sem_tempo) * 0.5:
         alertar("li_detalhe", f"⚠️ LinkedIn (Acer): so {lidas} de {len(aprovadas)} paginas de vaga abriram.")
-    if len(falhas) < total * 0.2:
+    if not falhas:
         fila({"acao": "marcar", "valor": agora.isoformat()})
         log("coleta valida: proxima busca a partir daqui")
     resolver("acer_erro_busca", "Notebook: a busca do LinkedIn voltou a rodar.")
