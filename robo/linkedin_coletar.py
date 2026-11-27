@@ -15,17 +15,15 @@ Para cada vaga NOVA, uma visita a pagina publica (pelo JobSpy) traz descricao co
 tipo de emprego, funcao e setores. O botao e a hora exata ficam para o notebook (robo/acer/linkedin_links.py).
 Problemas (bloqueio, formato mudou, notebook parado) viram alertas no Telegram (robo/alertas.py).
 
-Carga de datas especificas:  python robo/linkedin_coletar.py --desde 2026-11-25 --ate 2026-11-26
 """
 
-import argparse
 import os
 import random
 import signal
 import sys
 import time
 from collections import Counter
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone  # noqa: F401
 
 from jobspy.linkedin import LinkedIn
 from jobspy.linkedin.constant import headers as LI_HEADERS
@@ -44,7 +42,7 @@ LOCAIS = [  # (tag do garimpo, location do LinkedIn, remoto)
     ("bh", "Belo Horizonte, Brazil", False),
     ("remoto", "Brazil", True),
 ]
-HORAS_BUSCA, HORAS_MAX = 48, 72      # 48 h so na primeira vez (sem coleta anterior)
+HORAS_BUSCA, HORAS_MAX = 3, 72       # sem coleta anterior: so a janela minima (3 h); nunca mais de 72 h
 POR_BUSCA = 100           # maximo de vagas por busca (4 paginas)
 
 
@@ -60,10 +58,9 @@ class LinkedInGarimpo(LinkedIn):
         return p
 
 
-def horas_busca(banco, agora, desde):
-    if desde:
-        inicio = datetime.combine(desde, datetime.min.time(), BRT)
-        return int((agora - inicio).total_seconds() // 3600) + 1
+def horas_busca(banco, agora):
+    """Desde a ultima coleta que deu certo, menos 2 h (min. 3 h, max. 72 h). Enquanto o LinkedIn
+    bloquear, a janela cresce ate a proxima coleta valida (assim nenhuma vaga se perde)."""
     try:
         ult = banco.selecionar("robo_estado", "valor", filtros={"chave": "eq.linkedin_ultima_coleta_ok"})
         desde_ok = datetime.fromisoformat(ult[0]["valor"]) if ult else None
@@ -75,7 +72,6 @@ def horas_busca(banco, agora, desde):
     return max(3, min(HORAS_MAX, horas))
 
 
-CALMO = bool(os.environ.get("LINKEDIN_DESDE"))   # carga de dias: bem mais devagar, para nao ser bloqueado
 
 
 LIMITE_BUSCA_S = 90          # uma busca travada (sem resposta) e abortada
@@ -141,7 +137,7 @@ def buscar(horas):
                     v["termos_busca"].append(termo)
                 if tag not in v["consultas"]:
                     v["consultas"].append(tag)
-            time.sleep(random.uniform(20, 40) if CALMO else random.uniform(4, 8))
+            time.sleep(random.uniform(4, 8))
     return vagas, falhas, avisos
 
 
@@ -212,28 +208,16 @@ def checar_saude(banco, vagas, falhas, avisos, novas, total_buscas):
 
 
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--desde", default=os.environ.get("LINKEDIN_DESDE") or None)
-    ap.add_argument("--ate", default=os.environ.get("LINKEDIN_ATE") or None)
-    op = ap.parse_args()
-    desde = date.fromisoformat(op.desde) if op.desde else None
-    ate = date.fromisoformat(op.ate) if op.ate else None
-
     agora = datetime.now(BRT)
-    if not desde and os.environ.get("FORCAR") != "true" and (agora.weekday() >= 5 or not 9 <= agora.hour <= 21):
+    if os.environ.get("FORCAR") != "true" and (agora.weekday() >= 5 or not 9 <= agora.hour <= 21):
         print("LinkedIn: fora de seg-sex 09-21h - nada a fazer.")
         return
     banco = Supabase()
-    horas = horas_busca(banco, agora, desde)
+    horas = horas_busca(banco, agora)
     total_buscas = len(TERMOS) * len(LOCAIS)
-    print(f"LinkedIn: buscando vagas das ultimas {horas} h"
-          + (f" (dias {desde} a {ate or agora.date()})" if desde else ""), flush=True)
+    print(f"LinkedIn: buscando vagas das ultimas {horas} h", flush=True)
 
     vagas, falhas, avisos = buscar(horas)
-    if desde:  # carga por datas: so os dias pedidos
-        fim = ate or agora.date()
-        vagas = {k: v for k, v in vagas.items()
-                 if v["publicado_dia"] and desde <= date.fromisoformat(v["publicado_dia"]) <= fim}
     fds = [k for k, v in vagas.items()                  # publicadas no sabado/domingo: descartadas
            if v["publicado_dia"] and date.fromisoformat(v["publicado_dia"]).weekday() >= 5]
     for k in fds:
@@ -277,7 +261,7 @@ def main():
             gravar(lote)
             lote = []
             print(f"   detalhes {i}/{len(aprovadas)}", flush=True)
-        time.sleep(random.uniform(5, 9) if CALMO else random.uniform(1.5, 3))
+        time.sleep(random.uniform(1.5, 3))
     gravar(lote)
 
     print("LinkedIn: aprovadas:", sum(v["passou_filtro"] for v in novas),
@@ -286,9 +270,7 @@ def main():
           "| por dia:", dict(Counter(v["publicado_dia"] for v in novas)))
     checar_saude(banco, lista, falhas, avisos, aprovadas, total_buscas)
     if len(falhas) < total_buscas * 0.2:   # coleta valida: a proxima busca a partir daqui
-        marco = agora if not desde else datetime.combine((ate or agora.date()) + timedelta(days=1),
-                                                         datetime.min.time(), BRT)   # carga: dia seguinte ao ultimo
-        banco.upsert("robo_estado", [{"chave": "linkedin_ultima_coleta_ok", "valor": min(marco, agora).isoformat(),
+        banco.upsert("robo_estado", [{"chave": "linkedin_ultima_coleta_ok", "valor": agora.isoformat(),
                                       "atualizado_em": datetime.now(timezone.utc).isoformat()}], conflito="chave")
 
 
