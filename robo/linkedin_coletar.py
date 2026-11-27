@@ -232,7 +232,9 @@ def main():
     ids = [v["job_id"] for v in lista]
     for i in range(0, len(ids), 150):
         ja |= {l["job_id"] for l in banco.selecionar("linkedin_vagas", "job_id",
-                                                      filtros={"job_id": filtro_em(ids[i:i + 150])})}
+                                                      filtros={"job_id": filtro_em(ids[i:i + 150]),
+                                                               # aprovada sem descricao conta como nova (tenta de novo)
+                                                               "or": "(passou_filtro.is.false,descricao.not.is.null)"})}
     novas = [v for v in lista if v["job_id"] not in ja]
     print(f"LinkedIn: {len(novas)} vagas novas", flush=True)
 
@@ -240,8 +242,9 @@ def main():
     sessao.scraper_input = ScraperInput(site_name=["linkedin"], fetch_description=True, verbose=0)
     sessao.session = create_session(RequestsRotating(None, clear_cookies=True), sessao.scraper_input, LI_HEADERS)
     vazio = {"descricao": None, "senioridade": None, "tipo_emprego": None, "funcao": None, "setores": None}
-    gravar = lambda lote: banco.upsert("linkedin_vagas", [{k: x for k, x in v.items() if not k.startswith("_")}
-                                                          for v in lote], conflito="job_id", ignorar_existentes=True)
+    gravar = lambda lote, ignorar=True: banco.upsert(
+        "linkedin_vagas", [{k: x for k, x in v.items() if not k.startswith("_")} for v in lote],
+        conflito="job_id", ignorar_existentes=ignorar)
     for v in novas:
         v["passou_filtro"], v["motivo_descarte"] = filtro_garimpo(v)
         v.update(vazio)
@@ -260,11 +263,11 @@ def main():
             continue
         lote.append(v)
         if len(lote) >= 25:                  # grava aos poucos: nada se perde se a execucao cair
-            gravar(lote)
+            gravar(lote, ignorar=False)   # completa vagas gravadas antes sem descricao
             lote = []
             print(f"   detalhes {i}/{len(aprovadas)}", flush=True)
         time.sleep(random.uniform(1.5, 3))
-    gravar(lote)
+    gravar(lote, ignorar=False)
 
     print("LinkedIn: aprovadas:", sum(v["passou_filtro"] for v in novas),
           "| eliminadas (local):", sum(not v["passou_filtro"] for v in novas),
