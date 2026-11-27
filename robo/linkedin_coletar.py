@@ -74,6 +74,9 @@ def horas_busca(banco, agora, desde):
     return max(3, min(HORAS_MAX, horas))
 
 
+CALMO = bool(os.environ.get("LINKEDIN_DESDE"))   # carga de dias: bem mais devagar, para nao ser bloqueado
+
+
 def buscar(horas):
     vagas, falhas, avisos = {}, [], 0
     for termo in TERMOS:
@@ -108,7 +111,7 @@ def buscar(horas):
                     v["termos_busca"].append(termo)
                 if tag not in v["consultas"]:
                     v["consultas"].append(tag)
-            time.sleep(random.uniform(4, 8))
+            time.sleep(random.uniform(20, 40) if CALMO else random.uniform(4, 8))
     return vagas, falhas, avisos
 
 
@@ -223,7 +226,7 @@ def main():
             gravar(lote)
             lote = []
             print(f"   detalhes {i}/{len(aprovadas)}", flush=True)
-        time.sleep(random.uniform(1.5, 3))
+        time.sleep(random.uniform(5, 9) if CALMO else random.uniform(1.5, 3))
     gravar(lote)
 
     print("LinkedIn: aprovadas:", sum(v["passou_filtro"] for v in novas),
@@ -231,8 +234,10 @@ def main():
           "| com descricao:", sum(1 for v in novas if v.get("descricao")),
           "| por dia:", dict(Counter(v["publicado_dia"] for v in novas)))
     checar_saude(banco, lista, falhas, avisos, aprovadas, total_buscas)
-    if not desde and len(falhas) < total_buscas * 0.2:   # coleta valida: a proxima busca a partir daqui
-        banco.upsert("robo_estado", [{"chave": "linkedin_ultima_coleta_ok", "valor": agora.isoformat(),
+    if len(falhas) < total_buscas * 0.2:   # coleta valida: a proxima busca a partir daqui
+        marco = agora if not desde else datetime.combine((ate or agora.date()) + timedelta(days=1),
+                                                         datetime.min.time(), BRT)   # carga: dia seguinte ao ultimo
+        banco.upsert("robo_estado", [{"chave": "linkedin_ultima_coleta_ok", "valor": min(marco, agora).isoformat(),
                                       "atualizado_em": datetime.now(timezone.utc).isoformat()}], conflito="chave")
 
 
