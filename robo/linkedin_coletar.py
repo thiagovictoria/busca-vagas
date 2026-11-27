@@ -256,6 +256,8 @@ def main():
         d = detalhes(sessao, v["job_id"])
         v["_lida"] = bool(d)
         v.update(d)
+        if not d:                            # pagina nao abriu (bloqueio): nao grava, tenta de novo na proxima coleta
+            continue
         lote.append(v)
         if len(lote) >= 25:                  # grava aos poucos: nada se perde se a execucao cair
             gravar(lote)
