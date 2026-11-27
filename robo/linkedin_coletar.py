@@ -4,7 +4,10 @@ Coleta LinkedIn com JobSpy (sem login) - roda no GitHub junto com a coleta da Gu
 Mesma logica do garimpo (robo/coletar_vagas.py):
 - Termos e locais iguais (9 termos x Rio / Curitiba / BH / remoto no Brasil).
 - Seg-sex, 09h-21h, de hora em hora (despertador do Supabase).
-- Periodo: 48 h para tras (72 h na segunda as 09h). Vaga ja gravada nao e duplicada.
+- Periodo: desde a ultima coleta do LinkedIn que deu certo, com 2 h de folga (minimo 3 h, maximo 72 h).
+  O garimpo busca sempre 48 h; no LinkedIn isso faria ~150 consultas por hora e o LinkedIn bloqueia (429).
+  Mesmo principio do garimpo: coleta perdida (bloqueio, fim de semana) e recuperada na seguinte.
+  Vaga ja gravada nao e duplicada.
 - Filtro de cidade: presencial/hibrida fora de Rio, Curitiba e BH fica gravada, mas eliminada ('local').
 - Contrato: so "Tempo integral" e "Contrato" no proprio filtro do LinkedIn (f_JT=F,C).
 
@@ -40,7 +43,7 @@ LOCAIS = [  # (tag do garimpo, location do LinkedIn, remoto)
     ("bh", "Belo Horizonte, Brazil", False),
     ("remoto", "Brazil", True),
 ]
-HORAS_BUSCA, HORAS_SEGUNDA_9H = 48, 72
+HORAS_BUSCA, HORAS_MAX = 48, 72      # 48 h so na primeira vez (sem coleta anterior)
 POR_BUSCA = 100           # maximo de vagas por busca (4 paginas)
 
 
@@ -56,11 +59,19 @@ class LinkedInGarimpo(LinkedIn):
         return p
 
 
-def horas_busca(agora, desde):
+def horas_busca(banco, agora, desde):
     if desde:
         inicio = datetime.combine(desde, datetime.min.time(), BRT)
         return int((agora - inicio).total_seconds() // 3600) + 1
-    return HORAS_SEGUNDA_9H if (agora.weekday() == 0 and agora.hour == 9) else HORAS_BUSCA
+    try:
+        ult = banco.selecionar("robo_estado", "valor", filtros={"chave": "eq.linkedin_ultima_coleta_ok"})
+        desde_ok = datetime.fromisoformat(ult[0]["valor"]) if ult else None
+    except Exception:
+        desde_ok = None
+    if desde_ok is None:
+        return HORAS_BUSCA
+    horas = int((agora - desde_ok).total_seconds() // 3600) + 2
+    return max(3, min(HORAS_MAX, horas))
 
 
 def buscar(horas):
@@ -167,7 +178,7 @@ def main():
 
     banco = Supabase()
     agora = datetime.now(BRT)
-    horas = horas_busca(agora, desde)
+    horas = horas_busca(banco, agora, desde)
     total_buscas = len(TERMOS) * len(LOCAIS)
     print(f"LinkedIn: buscando vagas das ultimas {horas} h"
           + (f" (dias {desde} a {ate or agora.date()})" if desde else ""), flush=True)
@@ -220,6 +231,9 @@ def main():
           "| com descricao:", sum(1 for v in novas if v.get("descricao")),
           "| por dia:", dict(Counter(v["publicado_dia"] for v in novas)))
     checar_saude(banco, lista, falhas, avisos, aprovadas, total_buscas)
+    if not desde and len(falhas) < total_buscas * 0.2:   # coleta valida: a proxima busca a partir daqui
+        banco.upsert("robo_estado", [{"chave": "linkedin_ultima_coleta_ok", "valor": agora.isoformat(),
+                                      "atualizado_em": datetime.now(timezone.utc).isoformat()}], conflito="chave")
 
 
 if __name__ == "__main__":

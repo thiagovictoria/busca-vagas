@@ -56,7 +56,7 @@ Para publicar ou atualizar a função: Actions → **Publicar funcao do Telegram
 
 ## LinkedIn (tabela separada, ainda fora do painel)
 
-- **Nuvem, sem login, com JobSpy** (`robo/linkedin_coletar.py`, job `linkedin` da Coleta): mesma lógica do garimpo — mesmos termos e locais, seg-sex 09h-21h de hora em hora, 48 h para trás (72 h na segunda às 09h), vaga presencial/híbrida fora de Rio/Curitiba/BH gravada mas eliminada (`local`), só "Tempo integral" e "Contrato". Grava descrição completa, senioridade, tipo de emprego, função e setores.
+- **Nuvem, sem login, com JobSpy** (`robo/linkedin_coletar.py`, job `linkedin` da Coleta): mesma lógica do garimpo — mesmos termos e locais, seg-sex 09h-21h de hora em hora, busca desde a última coleta que deu certo + 2 h de folga (mín. 3 h, máx. 72 h; o LinkedIn bloqueia se buscar 48 h toda hora), vaga presencial/híbrida fora de Rio/Curitiba/BH gravada mas eliminada (`local`), só "Tempo integral" e "Contrato". Grava descrição completa, senioridade, tipo de emprego, função e setores.
 - **Notebook, logado** (`robo/acer/linkedin_links.py`, cron no Acer seg-sex 09h20-21h20): abre só as vagas aprovadas, via função `linkedin-fila` (o notebook só tem o `ACER_TOKEN`). Gupy → marca e esconde (registro mínimo, sem outra análise). Botão externo → link + hora de publicação + modalidade. Candidatura simplificada → hora + modalidade. Não clica em nada.
 - Carga de dias específicos: Actions → Teste LinkedIn → script `linkedin_coletar`, `desde`/`ate`.
 - Para conferir: view `linkedin_fora_gupy`.
