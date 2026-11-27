@@ -33,10 +33,10 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 import requests
 from bs4 import BeautifulSoup
+from curl_cffi import requests as curl
+import jobspy.linkedin as jobspy_li
 from jobspy.linkedin import LinkedIn
-from jobspy.linkedin.constant import headers as LI_HEADERS
 from jobspy.model import ScraperInput
-from jobspy.util import RequestsRotating, create_session
 
 PASTA = Path(__file__).resolve().parent
 CONFIG = PASTA / "config.env"
@@ -121,6 +121,35 @@ class LinkedInGarimpo(LinkedIn):
         if self.remoto:
             p["f_WT"] = "2"
         return p
+
+
+def nova_sessao():
+    """Sessao que se apresenta como um Firefox de verdade (assinatura TLS + cabecalhos do navegador).
+    O JobSpy usa o 'requests' do Python, cuja assinatura o LinkedIn reconhece e bloqueia (429),
+    enquanto o Firefox comum, do mesmo IP, abre a busca normalmente."""
+    for perfil in ("firefox", "chrome"):
+        try:
+            s = curl.Session(impersonate=perfil, timeout=60)
+            break
+        except Exception:
+            continue
+    s.headers.update({"accept-language": "pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7"})
+    try:   # visita a pagina de vagas antes, como uma pessoa (recebe os cookies normais do site)
+        s.get("https://www.linkedin.com/jobs/search?keywords=economista&location=Brasil")
+        time.sleep(random.uniform(2, 4))
+    except Exception as e:
+        log(f"aviso: pagina inicial nao abriu ({e})")
+    return s
+
+
+SESSAO = None
+
+
+def usar_sessao_navegador():
+    global SESSAO
+    SESSAO = nova_sessao()
+    # o JobSpy cria a sessao dele a cada busca: troca pela sessao "Firefox", compartilhada
+    jobspy_li.create_session = lambda *_a, **_k: SESSAO
 
 
 class Gravador:
@@ -248,6 +277,7 @@ def main():
         return
     CAB.update({"x-acer-token": token(), "content-type": "application/json"})
     signal.signal(signal.SIGALRM, _alarme)
+    usar_sessao_navegador()
 
     horas = horas_busca(agora)
     total = len(TERMOS) * len(LOCAIS)
@@ -274,7 +304,7 @@ def main():
 
     li = LinkedInGarimpo()
     li.scraper_input = ScraperInput(site_name=["linkedin"], fetch_description=True, verbose=0)
-    li.session = Gravador(create_session(RequestsRotating(None, clear_cookies=True), li.scraper_input, LI_HEADERS))
+    li.session = Gravador(SESSAO)
     lote, lidas, com_link, gupy, sem_tempo = [], 0, 0, 0, 0
     for i, v in enumerate(aprovadas, 1):
         if time.time() - INICIO > LIMITE_GERAL_S:
