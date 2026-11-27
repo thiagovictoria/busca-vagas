@@ -46,6 +46,8 @@ jobs:
           CICLO: ${{ inputs.ciclo }}
           FORCAR: ${{ inputs.forcar }}
           VARREDURA: ${{ inputs.varredura }}
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
           args=()
           if [ -n "$CICLO" ]; then args+=(--ciclo "$CICLO"); fi

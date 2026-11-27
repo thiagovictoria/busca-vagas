@@ -33,6 +33,7 @@ from datetime import datetime, timezone
 
 import requests
 
+from alertas import alertar, resolver
 from avisar import avisar_novas
 from banco import Supabase, filtro_em
 
@@ -296,6 +297,8 @@ def main():
                   f"{(v.get('titulo') or '')[:50]} | {(v.get('empresa') or '')[:25]}{el}", flush=True)
         except PermissionError as e:
             print(f"ERRO de acesso a IA (chave ou permissao): {e}")
+            alertar("ia_chave", f"⚠️ IA (Gemini): acesso negado - chave invalida, sem permissao ou sem cota.\n{str(e)[:200]}")
+            avisar_novas(avaliadas)
             return 1
         except Exception as e:
             falhas += 1
@@ -305,6 +308,14 @@ def main():
 
     print(f"\nAvaliadas: {ok} | falhas: {falhas} | restantes para proximas execucoes: {total_pendentes - ok}")
     avisar_novas(avaliadas)
+    if falhas >= 3 and falhas >= (ok + falhas) * 0.3:
+        alertar("ia_falhas", f"⚠️ IA (Gemini): {falhas} de {ok + falhas} vagas nao receberam nota nesta execucao. "
+                             "Elas ficam para a proxima, mas a IA pode estar fora do ar ou sem cota.")
+    elif total_pendentes - ok > 3 * opcoes.limite:
+        alertar("ia_atraso", f"⚠️ IA (Gemini): {total_pendentes - ok} vagas ainda sem nota (fila acumulando).", horas=12)
+    elif ok and not falhas:
+        resolver("ia_chave", "IA (Gemini): voltou a avaliar as vagas.")
+        resolver("ia_falhas", "IA (Gemini): voltou a avaliar as vagas.")
     return 1 if (falhas and not ok) else 0
 
 

@@ -4,8 +4,8 @@ Coletor de vagas da Gupy (MCP gupy-candidates) - versao Supabase.
 Roda no GitHub Actions de hora em hora (seg-sex, 09:00-21:00 de Brasilia) e grava
 direto no Supabase. A logica e a mesma da versao local testada de 13 a 23/11/2026:
 - Ciclo = hora cheia em Brasilia (ex.: rodou 10:07 -> ciclo 10:00).
-- Busca 48 h para tras (72 h na segunda as 09:00). Se a ultima execucao com sucesso
-  for mais antiga, a busca recua ate ela (max. 7 dias) - ciclo perdido nao perde vaga.
+- Busca desde a ultima execucao com sucesso - 2 h (min. 3 h, max. 72 h); sem sucesso
+  anterior, 48 h (72 h na segunda 09:00). Vagas publicadas sab/dom sao descartadas.
 - So vagas publicadas dentro do periodo de busca entram no banco.
 - Vagas publicadas depois da hora cheia ficam para o proximo ciclo (adiadas).
 - Tabelas: vagas (robo), candidaturas (robo cria com status "nova"; depois so voce
@@ -32,6 +32,7 @@ from datetime import datetime, timedelta, timezone
 
 import requests
 
+from alertas import resolver
 from banco import Supabase, filtro_em, linha_para_execucao, linha_para_vaga, execucao_para_linha, vaga_para_linha
 
 # ==========================================
@@ -50,6 +51,9 @@ def agora(tz):
 
 HORAS_BUSCA = 48
 HORAS_BUSCA_SEGUNDA_9H = 72
+HORAS_FOLGA = 2
+HORAS_MIN = 3
+HORAS_MAX = 72
 MAX_DIAS_BUSCA = 7
 HORARIOS_DO_DIA = list(range(9, 22))  # 09:00 ... 21:00
 HORA_VARREDURA = 21
@@ -171,16 +175,18 @@ def definir_ciclo(texto_ciclo):
 
 
 def definir_inicio_busca(ciclo_utc, execucoes):
+    """Regra unica (Gupy e LinkedIn): desde a ultima coleta com sucesso - 2 h de folga,
+    limitado a 3 h (min.) e 72 h (max.). Sem sucesso anterior: 48 h (72 h na segunda 9h).
+    Vagas publicadas no sabado/domingo sao descartadas depois, no filtro."""
     ciclo_brt = ciclo_utc.astimezone(BRT)
-    horas = HORAS_BUSCA_SEGUNDA_9H if (ciclo_brt.weekday() == 0 and ciclo_brt.hour == 9) else HORAS_BUSCA
-    inicio = ciclo_utc - timedelta(hours=horas)
-
     sucessos = [para_utc(e["ciclo_utc"]) for e in execucoes if e.get("sucesso") and para_utc(e["ciclo_utc"]) < ciclo_utc]
     if sucessos:
-        ultimo = max(sucessos)
-        recuo = ultimo - timedelta(hours=1)
-        if recuo < inicio:
-            inicio = max(recuo, ciclo_utc - timedelta(days=MAX_DIAS_BUSCA))
+        inicio = max(sucessos) - timedelta(hours=HORAS_FOLGA)
+    else:
+        horas = HORAS_BUSCA_SEGUNDA_9H if (ciclo_brt.weekday() == 0 and ciclo_brt.hour == 9) else HORAS_BUSCA
+        inicio = ciclo_utc - timedelta(hours=horas)
+    inicio = min(inicio, ciclo_utc - timedelta(hours=HORAS_MIN))
+    inicio = max(inicio, ciclo_utc - timedelta(hours=HORAS_MAX))
     return inicio
 
 
@@ -322,7 +328,7 @@ def main():
     ]
 
     cont = {"posterior": 0, "local": 0, "aprovadas": 0, "novas": 0, "novas_aprovadas": 0,
-            "tarde": 0, "varredura_novas": 0, "encerradas": 0}
+            "tarde": 0, "varredura_novas": 0, "encerradas": 0, "fim_de_semana": 0}
     aprov_consulta = {c["tag"]: 0 for c in CONSULTAS}
     aprov_termo = {t: 0 for t in TERMOS}
     novas_vagas = []        # registros completos (inserir)
@@ -341,6 +347,9 @@ def main():
         passou, motivo = True, None
         if publicado is not None and publicado >= ciclo:
             cont["posterior"] += 1  # publicada depois da hora cheia: fica para o proximo ciclo
+            continue
+        if publicado is not None and publicado.astimezone(BRT).weekday() >= 5:
+            cont["fim_de_semana"] += 1  # publicada no sabado/domingo: descartada
             continue
         if modalidade != "remote" and normalizar(cidade) not in CIDADES_PERMITIDAS:
             passou, motivo = False, "local"
@@ -485,7 +494,8 @@ def main():
         "erros": cliente.erros,
         "consultas_falhas": cliente.consultas_falhas,
         "vagas_brutas": total_bruto,
-        "vagas_unicas_no_periodo": len(vagas_por_id) - cont["posterior"],
+        "vagas_unicas_no_periodo": len(vagas_por_id) - cont["posterior"] - cont["fim_de_semana"],
+        "descartadas_fim_de_semana": cont["fim_de_semana"],
         "adiadas_para_proximo_ciclo": cont["posterior"],
         "ignoradas_fora_do_periodo": ignoradas_periodo,
         "descartadas_local": cont["local"],
@@ -530,6 +540,8 @@ def main():
                   f"{x['cidade'] or '-'} | {x['modalidade']} | {x['senioridade_titulo']} | {x['link']}")
     print(f"\nGravado no Supabase em {time.time() - inicio_relogio:.0f}s.")
 
+    if sucesso:
+        resolver("gupy_falhou", "Gupy: a coleta voltou a funcionar.")
     return 0 if sucesso else 1
 
 
