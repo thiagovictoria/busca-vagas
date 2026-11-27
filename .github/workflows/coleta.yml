@@ -61,6 +61,14 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: python robo/match.py
 
+      - name: Avisar no Telegram se a coleta Gupy falhou
+        if: failure()
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          python robo/alertar_cli.py gupy_falhou "⚠️ Gupy: a coleta falhou. Veja em Actions > Coleta Gupy."
+
       - name: Guardar arquivos de saida do ciclo
         if: always() && steps.coleta.outputs.rotulo != ''
         uses: actions/upload-artifact@v4
@@ -85,4 +93,14 @@ jobs:
           python-version: "3.12"
       - run: pip install -r requirements.txt
       - name: Coletar vagas do LinkedIn (sem login)
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: python robo/linkedin_coletar.py
+      - name: Avisar no Telegram se a coleta LinkedIn quebrou
+        if: failure()
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          python robo/alertar_cli.py li_falhou "⚠️ LinkedIn: a coleta deu erro e parou. Veja em Actions > Coleta Gupy > linkedin."

@@ -39,15 +39,28 @@ Deno.serve(async (req) => {
   if (req.method === "POST") {
     let corpo: any = {};
     try { corpo = await req.json(); } catch { return json({ erro: "json invalido" }, 400); }
-    // Aviso do notebook: perdeu o login do LinkedIn -> manda mensagem no Telegram
-    if (corpo.aviso === "login_expirado" && TG_TOKEN && TG_CHAT) {
-      await fetch(`https://api.telegram.org/bot${TG_TOKEN}/sendMessage`, {
-        method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ chat_id: TG_CHAT, text:
-          "⚠️ Garimpo (notebook): o login do LinkedIn expirou. No Acer, rode:\n" +
-          "cd ~/garimpo && uv run python linkedin_links.py --login" }),
-      });
-      return json({ ok: true });
+    // Avisos do notebook -> Telegram (no maximo 1 de cada tipo a cada 6 h; tabela robo_alertas)
+    const AVISOS: Record<string, string> = {
+      login_expirado: "⚠️ Notebook: o login do LinkedIn expirou. No Acer, rode:\n" +
+        "cd ~/garimpo && uv run python linkedin_links.py --login",
+      botao_mudou: "⚠️ Notebook: o link do botao \"Candidatar-se\" nao foi encontrado na maioria das vagas " +
+        `(${corpo.achados ?? "?"} de ${corpo.total ?? "?"}). O formato do botao no LinkedIn pode ter mudado.`,
+    };
+    if (typeof corpo.aviso === "string" && AVISOS[corpo.aviso] && TG_TOKEN && TG_CHAT) {
+      const tipo = `acer_${corpo.aviso}`;
+      const ult = await sb(`robo_alertas?tipo=eq.${tipo}&select=enviado_em`).then((x) => x.json()).catch(() => []);
+      const recente = ult?.[0] && Date.now() - new Date(ult[0].enviado_em).getTime() < 6 * 3600e3;
+      if (!recente) {
+        await fetch(`https://api.telegram.org/bot${TG_TOKEN}/sendMessage`, {
+          method: "POST", headers: { "content-type": "application/json" },
+          body: JSON.stringify({ chat_id: TG_CHAT, text: AVISOS[corpo.aviso] }),
+        });
+        await sb("robo_alertas?on_conflict=tipo", {
+          method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+          body: JSON.stringify({ tipo, enviado_em: new Date().toISOString(), texto: AVISOS[corpo.aviso] }),
+        });
+      }
+      return json({ ok: true, enviado: !recente });
     }
     const lista = Array.isArray(corpo.resultados) ? corpo.resultados.slice(0, 100) : [];
     let ok = 0;

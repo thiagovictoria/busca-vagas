@@ -6,7 +6,7 @@ Roda de hora em hora (cron). A cada rodada:
   2. Abre cada vaga no navegador LOGADO, com pausas variadas, e le o link do botao
      "Candidatar-se no site da empresa". Nao clica em nada.
   3. Devolve os links para a fila (que marca quais sao da Gupy).
-Se o login do LinkedIn expirar, avisa no Telegram e para.
+Avisa no Telegram se o login do LinkedIn expirar ou se o link deixar de aparecer na maioria das vagas.
 
 Arquivos (na pasta ~/garimpo):
   linkedin_links.py    este script
@@ -125,7 +125,7 @@ def main():
                 log("login ok")
                 return
 
-            resultados = []
+            resultados, achados = [], 0
             for i, v in enumerate(vagas, 1):
                 link, erro = None, None
                 try:
@@ -138,11 +138,16 @@ def main():
                 log(f"[{i}/{len(vagas)}] {'GUPY' if 'gupy.io' in dom else ('ok  ' if link else 'SEM ')} "
                     f"{(v.get('titulo') or '')[:40]:40} | {dom}")
                 resultados.append({"job_id": v["job_id"], "link": link, "erro": erro})
+                achados += bool(link)
                 if len(resultados) >= 10:
                     enviar(cab, resultados)
                     resultados = []
                 time.sleep(random.uniform(*PAUSA))
             enviar(cab, resultados)
+            log(f"fim: link encontrado em {achados} de {len(vagas)}")
+            if len(vagas) >= 5 and achados < len(vagas) * 0.5:   # algo mudou no botao: avisa no Telegram
+                requests.post(FILA, headers=cab, timeout=60,
+                              json={"aviso": "botao_mudou", "achados": achados, "total": len(vagas)})
         finally:
             nav.close()
 

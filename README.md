@@ -58,4 +58,14 @@ Para publicar ou atualizar a função: Actions → **Publicar funcao do Telegram
 
 - **Nuvem, sem login** (`robo/linkedin_coletar.py`, job `linkedin` da Coleta): faz as mesmas buscas do garimpo no LinkedIn, grava as vagas novas em `linkedin_vagas` e anota o tipo do botão (Candidatura simplificada ou site externo).
 - **Notebook, logado** (`robo/acer/linkedin_links.py`, cron no Acer de hora em hora, 08h–22h): pega a fila pela função `linkedin-fila` (o notebook só tem o `ACER_TOKEN`, nenhuma chave do Supabase), abre cada vaga sem clicar em nada e grava o link do botão "Candidatar-se no site da empresa"; vagas cujo link é `*.gupy.io` ficam marcadas `e_gupy`. Se o login expirar, avisa no Telegram.
+- A coleta grava também a **descrição completa**, a senioridade e o tipo de emprego de cada vaga (mesma visita à página que identifica o botão), para a nota da IA funcionar igual ao garimpo.
 - Para conferir: view `linkedin_fora_gupy` (vagas que não são da Gupy).
+
+### Alertas de saúde no Telegram (`robo/alertas.py`)
+
+Cada tipo de aviso vai no máximo uma vez a cada 6 h (tabela `robo_alertas`):
+- buscas do LinkedIn falhando (bloqueio) ou voltando vazias; vagas sem cargo/empresa (formato da lista mudou);
+- páginas de vaga sem descrição ou sem tipo de botão reconhecível (formato da página mudou);
+- notebook parado (vagas externas esperando o link há mais de 3 h, das 11h às 22h; aviso a cada 12 h);
+- notebook sem achar o link do botão na maioria das vagas, ou com o login do LinkedIn expirado;
+- coleta Gupy ou LinkedIn terminando com erro.
