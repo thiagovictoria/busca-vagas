@@ -6,6 +6,12 @@
 //            externa     -> grava link do botao + hora + modalidade
 //            easy_apply  -> grava so hora + modalidade
 //  POST {"aviso": ...} -> alerta no Telegram (login_expirado | botao_mudou | hora_mudou | erro_acer)
+//  Etapa 1 no Acer (JobSpy sem login), POST {"acao": ...}:
+//    marcador            -> devolve a ultima coleta valida do LinkedIn
+//    marcar {valor}      -> grava a ultima coleta valida
+//    existentes {ids}    -> ids ja completos no banco (eliminadas ou com descricao)
+//    gravar {vagas, completar} -> grava vagas (completar=true atualiza as que existiam sem descricao)
+//    alerta {tipo,texto,horas} / resolver {tipo,texto} -> Telegram (so tipos li_* e acer_*)
 // Autenticacao: cabecalho x-acer-token = segredo ACER_TOKEN. O notebook nao tem chave do Supabase.
 
 const ACER = Deno.env.get("ACER_TOKEN") ?? "";
@@ -69,6 +75,8 @@ async function atender(req: Request): Promise<Response> {
   let corpo: any = {};
   try { corpo = await req.json(); } catch { return json({ erro: "json invalido" }, 400); }
 
+  if (typeof corpo.acao === "string") return await etapa1(corpo);
+
   if (typeof corpo.aviso === "string") {
     const n = (x: unknown) => (typeof x === "number" ? x : "?");
     const textos: Record<string, string> = {
@@ -116,4 +124,68 @@ async function atender(req: Request): Promise<Response> {
     if (u.ok) ok++;
   }
   return json({ gravados: ok });
+}
+
+// ---------- Etapa 1 no Acer (JobSpy sem login) ----------
+const COLUNAS = ["job_id", "titulo", "empresa", "cidade", "estado", "local_texto", "remoto", "publicado_dia",
+  "descricao", "senioridade", "tipo_emprego", "funcao", "setores", "termos_busca", "consultas", "link_linkedin",
+  "passou_filtro", "motivo_descarte", "link_publico", "dominio_publico", "e_gupy_publico", "botao_publico", "ha_quanto"];
+
+async function tg(texto: string, silencioso = false) {
+  if (!TG_TOKEN || !TG_CHAT) return;
+  await fetch(`https://api.telegram.org/bot${TG_TOKEN}/sendMessage`, {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ chat_id: TG_CHAT, text: texto, disable_notification: silencioso }),
+  });
+}
+
+async function etapa1(c: any): Promise<Response> {
+  if (c.acao === "marcador") {
+    const r = await sb("robo_estado?chave=eq.linkedin_ultima_coleta_ok&select=valor").then((x) => x.json());
+    return json({ valor: r?.[0]?.valor ?? null });
+  }
+  if (c.acao === "marcar" && typeof c.valor === "string" && !isNaN(Date.parse(c.valor))) {
+    const r = await sb("robo_estado?on_conflict=chave", {
+      method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+      body: JSON.stringify({ chave: "linkedin_ultima_coleta_ok", valor: c.valor, atualizado_em: new Date().toISOString() }),
+    });
+    return json({ ok: r.ok }, r.ok ? 200 : 500);
+  }
+  if (c.acao === "existentes" && Array.isArray(c.ids)) {
+    const ids = c.ids.slice(0, 1000).map((x: unknown) => String(x).replace(/[^0-9]/g, "")).filter(Boolean);
+    const ja: string[] = [];
+    for (let i = 0; i < ids.length; i += 150) {
+      const r = await sb(`linkedin_vagas?select=job_id&job_id=in.(${ids.slice(i, i + 150).join(",")})` +
+        "&or=(passou_filtro.is.false,descricao.not.is.null)");
+      if (!r.ok) return json({ erro: await r.text() }, 500);
+      ja.push(...(await r.json()).map((l: any) => l.job_id));
+    }
+    return json({ ids: ja });
+  }
+  if (c.acao === "gravar" && Array.isArray(c.vagas)) {
+    const linhas = c.vagas.slice(0, 200).map((v: any) =>
+      Object.fromEntries(COLUNAS.map((k) => [k, v?.[k] ?? null])))
+      .filter((v: any) => v.job_id && v.link_linkedin)
+      .map((v: any) => ({ ...v, remoto: !!v.remoto, passou_filtro: v.passou_filtro !== false }));
+    if (!linhas.length) return json({ gravados: 0 });
+    const res = c.completar ? "merge-duplicates" : "ignore-duplicates";
+    const r = await sb("linkedin_vagas?on_conflict=job_id", {
+      method: "POST", headers: { Prefer: `resolution=${res},return=minimal` }, body: JSON.stringify(linhas),
+    });
+    return r.ok ? json({ gravados: linhas.length }) : json({ erro: await r.text() }, 500);
+  }
+  const tipo = String(c.tipo ?? "");
+  if (!/^(li|acer)_[a-z_]{1,30}$/.test(tipo)) return json({ erro: "tipo invalido" }, 400);
+  if (c.acao === "alerta") {
+    const horas = Math.min(Math.max(Number(c.horas) || 6, 1), 24);
+    return json({ enviado: await avisar(tipo, String(c.texto ?? "").slice(0, 600), horas) });
+  }
+  if (c.acao === "resolver") {
+    const ult = await sb(`robo_alertas?tipo=eq.${tipo}&select=tipo`).then((x) => x.json()).catch(() => []);
+    if (!ult?.[0]) return json({ resolvido: false });
+    await sb(`robo_alertas?tipo=eq.${tipo}`, { method: "DELETE" });
+    await tg(`✅ Resolvido: ${String(c.texto ?? "").slice(0, 300)}`, true);
+    return json({ resolvido: true });
+  }
+  return json({ erro: "acao desconhecida" }, 400);
 }
