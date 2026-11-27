@@ -1,4 +1,4 @@
-name: Gupy · Coleta de vagas + nota da IA
+name: Gupy · Coleta de vagas e nota da IA
 
 # So a Gupy (o LinkedIn tem o workflow proprio linkedin-coleta.yml, disparado junto).
 # Disparo: despertador no Supabase (pg_cron), seg-sex 09:01 a 21:01 de Brasilia
