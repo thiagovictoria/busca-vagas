@@ -67,16 +67,21 @@ def buscar(horas):
     vagas, falhas, avisos = {}, [], 0
     for termo in TERMOS:
         for tag, local, remoto in LOCAIS:
-            li = LinkedInGarimpo()
-            li.remoto = remoto
-            try:
-                posts = li.scrape(ScraperInput(site_name=["linkedin"], search_term=termo, location=local,
-                                               hours_old=horas, results_wanted=POR_BUSCA, verbose=0))
-            except Exception as e:
-                posts, li.error = [], str(e)
+            posts = []
+            for tentativa in range(3):                       # 429 (bloqueio temporario): espera e tenta de novo
+                li = LinkedInGarimpo()
+                li.remoto = remoto
+                try:
+                    posts += li.scrape(ScraperInput(site_name=["linkedin"], search_term=termo, location=local,
+                                                    hours_old=horas, results_wanted=POR_BUSCA, verbose=0))
+                except Exception as e:
+                    li.error = str(e)
+                avisos += sum(1 for w in li.warnings if "skipping job" in w)
+                if not li.error:
+                    break
+                time.sleep(45 * (tentativa + 1))
             if li.error:
                 falhas.append(f"{termo} | {tag}: {li.error}")
-            avisos += sum(1 for w in li.warnings if "skipping job" in w)
             for p in posts:
                 jid = p.id.replace("li-", "")
                 v = vagas.setdefault(jid, {
@@ -92,7 +97,7 @@ def buscar(horas):
                     v["termos_busca"].append(termo)
                 if tag not in v["consultas"]:
                     v["consultas"].append(tag)
-            time.sleep(random.uniform(2, 4))
+            time.sleep(random.uniform(4, 8))
     return vagas, falhas, avisos
 
 
@@ -105,7 +110,12 @@ def filtro_garimpo(v):
 
 def detalhes(sessao_li, jid):
     """Pagina publica da vaga (parser do JobSpy): descricao e criterios. {} se bloqueou."""
-    d = sessao_li._fetch_details(jid)
+    d = {}
+    for tentativa in range(2):
+        d = sessao_li._fetch_details(jid)
+        if d:
+            break
+        time.sleep(30)
     if not d:
         return {}
     tipo = d.get("job_type") or []
@@ -184,23 +194,32 @@ def main():
     sessao.scraper_input = ScraperInput(site_name=["linkedin"], fetch_description=True, verbose=0)
     sessao.session = create_session(RequestsRotating(None, clear_cookies=True), sessao.scraper_input, LI_HEADERS)
     vazio = {"descricao": None, "senioridade": None, "tipo_emprego": None, "funcao": None, "setores": None}
-    for i, v in enumerate(novas, 1):
+    gravar = lambda lote: banco.upsert("linkedin_vagas", [{k: x for k, x in v.items() if not k.startswith("_")}
+                                                          for v in lote], conflito="job_id", ignorar_existentes=True)
+    for v in novas:
         v["passou_filtro"], v["motivo_descarte"] = filtro_garimpo(v)
+        v.update(vazio)
+    eliminadas = [v for v in novas if not v["passou_filtro"]]
+    aprovadas = [v for v in novas if v["passou_filtro"]]
+    gravar(eliminadas)                       # eliminadas (local): gravadas sem abrir a pagina, como registro
+    lote = []
+    for i, v in enumerate(aprovadas, 1):     # so as aprovadas recebem descricao (uma visita cada)
         d = detalhes(sessao, v["job_id"])
         v["_lida"] = bool(d)
-        v.update({**vazio, **d})
+        v.update(d)
+        lote.append(v)
+        if len(lote) >= 25:                  # grava aos poucos: nada se perde se a execucao cair
+            gravar(lote)
+            lote = []
+            print(f"   detalhes {i}/{len(aprovadas)}", flush=True)
         time.sleep(random.uniform(1.5, 3))
-        if i % 25 == 0:
-            print(f"   detalhes {i}/{len(novas)}", flush=True)
-
-    gravar = [{k: x for k, x in v.items() if not k.startswith("_")} for v in novas]
-    banco.upsert("linkedin_vagas", gravar, conflito="job_id", ignorar_existentes=True)
+    gravar(lote)
 
     print("LinkedIn: aprovadas:", sum(v["passou_filtro"] for v in novas),
           "| eliminadas (local):", sum(not v["passou_filtro"] for v in novas),
           "| com descricao:", sum(1 for v in novas if v.get("descricao")),
           "| por dia:", dict(Counter(v["publicado_dia"] for v in novas)))
-    checar_saude(banco, lista, falhas, avisos, novas, total_buscas)
+    checar_saude(banco, lista, falhas, avisos, aprovadas, total_buscas)
 
 
 if __name__ == "__main__":

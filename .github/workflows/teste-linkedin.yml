@@ -23,7 +23,7 @@ on:
 jobs:
   teste:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 150
     env:
       SUPABASE_URL: https://mjayohnvehotudjdmbwt.supabase.co
       SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}

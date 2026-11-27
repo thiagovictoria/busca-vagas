@@ -82,7 +82,7 @@ jobs:
     # Vagas do LinkedIn com JobSpy (tabela linkedin_vagas, separada do painel). Independente da coleta Gupy:
     # se o LinkedIn bloquear, so este passo falha.
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 50
     env:
       SUPABASE_URL: https://mjayohnvehotudjdmbwt.supabase.co
       SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
