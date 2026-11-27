@@ -28,7 +28,8 @@ def main():
     link = os.environ.get("WF_LINK", "")
     if nome:
         tipo = f"wf_{slug(nome)}"
-        if conclusao in ("failure", "timed_out", "startup_failure"):
+        ruim = ("failure", "timed_out", "startup_failure") + (("cancelled",) if nome == "Coleta Gupy" else ())
+        if conclusao in ruim:
             alertar(tipo, f"⚠️ GitHub: o workflow \"{nome}\" falhou ({conclusao}).\n{link}")
         elif conclusao == "success":
             resolver(tipo, f"GitHub: o workflow \"{nome}\" voltou a funcionar.")
