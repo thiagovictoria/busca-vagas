@@ -41,8 +41,8 @@ Cada execucao guarda 4 arquivos (todas, aprovadas, novas, relatorio) como anexo
 
 ## Painel
 
-Feito em React + CSS, no repositório público `busca-vagas-painel` (só o código da página; os dados ficam aqui no Supabase, com login).
-No ar em https://thiagovictoria.github.io/busca-vagas-painel/
+Feito em React + CSS, no repositório público `garimpo` (só o código da página; os dados ficam aqui no Supabase, com login).
+No ar em https://thiagovictoria.github.io/garimpo/
 
 ## Aviso no Telegram
 
