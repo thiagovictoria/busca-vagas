@@ -4,7 +4,7 @@ name: Sistema · Monitor de falhas
 # (e "✅ Resolvido" quando volta a dar certo), confere o repositorio do painel e o Supabase.
 on:
   workflow_run:
-    workflows: ["Gupy · Coleta de vagas e nota da IA", "LinkedIn · Coleta de vagas (JobSpy)", "Supabase · Publicar funções (telegram, linkedin-fila)", "Telegram · Teste do aviso"]
+    workflows: ["Gupy · Coleta de vagas e nota da IA", "LinkedIn · Coleta de vagas (JobSpy) - PAUSADO", "Supabase · Publicar funções (telegram, linkedin-fila)", "Telegram · Teste do aviso"]
     types: [completed]
   workflow_dispatch:
 

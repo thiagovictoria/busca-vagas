@@ -1,4 +1,4 @@
-name: LinkedIn · Coleta de vagas (JobSpy)
+name: LinkedIn · Coleta de vagas (JobSpy) - PAUSADO
 
 # Vagas do LinkedIn com JobSpy, sem login (tabela linkedin_vagas, separada do painel).
 # Disparo: despertador no Supabase, junto com a coleta Gupy (seg-sex 09:01 a 21:01 de Brasilia).
