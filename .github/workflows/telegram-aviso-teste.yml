@@ -1,4 +1,4 @@
-name: Teste do aviso no Telegram
+name: Telegram · Teste do aviso
 
 # Manda uma mensagem de exemplo para conferir se TELEGRAM_TOKEN e TELEGRAM_CHAT_ID estao certos.
 on:

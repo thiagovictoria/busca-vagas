@@ -1,4 +1,4 @@
-name: Publicar funcoes do Supabase
+name: Supabase · Publicar funções (telegram, linkedin-fila)
 
 # Publica as funcoes do Supabase e liga o webhook do bot do Telegram:
 #  - telegram: botao "Inscrito" das mensagens

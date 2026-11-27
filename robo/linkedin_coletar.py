@@ -79,7 +79,9 @@ CALMO = bool(os.environ.get("LINKEDIN_DESDE"))   # carga de dias: bem mais devag
 
 
 LIMITE_BUSCA_S = 90          # uma busca travada (sem resposta) e abortada
-LIMITE_TOTAL_S = 15 * 60     # a etapa de buscas nunca passa de 15 min (nao atrasa a proxima coleta Gupy)
+LIMITE_TOTAL_S = 12 * 60     # a etapa de buscas nunca passa de 12 min
+LIMITE_GERAL_S = 20 * 60     # a execucao inteira para de abrir paginas aos 20 min (o GitHub corta aos 25)
+INICIO_GERAL = time.time()
 
 
 class Demorou(Exception):
@@ -154,7 +156,13 @@ def detalhes(sessao_li, jid):
     """Pagina publica da vaga (parser do JobSpy): descricao e criterios. {} se bloqueou."""
     d = {}
     for tentativa in range(2):
-        d = sessao_li._fetch_details(jid)
+        signal.alarm(LIMITE_BUSCA_S)
+        try:
+            d = sessao_li._fetch_details(jid)
+        except Demorou:
+            d = {}
+        finally:
+            signal.alarm(0)
         if d:
             break
         time.sleep(30)
@@ -258,6 +266,9 @@ def main():
     gravar(eliminadas)                       # eliminadas (local): gravadas sem abrir a pagina, como registro
     lote = []
     for i, v in enumerate(aprovadas, 1):     # so as aprovadas recebem descricao (uma visita cada)
+        if time.time() - INICIO_GERAL > LIMITE_GERAL_S:   # sem tempo: o resto fica para a proxima coleta
+            print(f"   tempo esgotado: {len(aprovadas) - i + 1} vagas ficam para a proxima coleta", flush=True)
+            break
         d = detalhes(sessao, v["job_id"])
         v["_lida"] = bool(d)
         v.update(d)

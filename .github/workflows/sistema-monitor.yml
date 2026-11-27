@@ -1,10 +1,10 @@
-name: Monitor de falhas
+name: Sistema · Monitor de falhas
 
 # Roda ao fim de qualquer workflow deste repositorio. Avisa no Telegram se ele falhou
 # (e "✅ Resolvido" quando volta a dar certo), confere o repositorio do painel e o Supabase.
 on:
   workflow_run:
-    workflows: ["Coleta Gupy", "Publicar funcoes do Supabase", "Teste LinkedIn (origem das vagas)", "Teste do aviso no Telegram"]
+    workflows: ["Gupy · Coleta de vagas + nota da IA", "LinkedIn · Coleta de vagas (JobSpy)", "LinkedIn · Teste e carga manual de dias", "Supabase · Publicar funções (telegram, linkedin-fila)", "Telegram · Teste do aviso"]
     types: [completed]
   workflow_dispatch:
 
