@@ -1,4 +1,4 @@
-name: Teste LinkedIn (origem das vagas)
+name: LinkedIn · Teste e carga manual de dias
 
 # So leitura: busca vagas no LinkedIn e mede quantas levam para a Gupy. Nao grava nada.
 on:

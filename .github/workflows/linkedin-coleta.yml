@@ -1,0 +1,43 @@
+name: LinkedIn · Coleta de vagas (JobSpy)
+
+# Vagas do LinkedIn com JobSpy, sem login (tabela linkedin_vagas, separada do painel).
+# Disparo: despertador no Supabase, junto com a coleta Gupy (seg-sex 09:01 a 21:01 de Brasilia).
+# Trava propria: uma coleta LinkedIn lenta nunca atrasa a coleta Gupy.
+on:
+  workflow_dispatch:
+    inputs:
+      forcar:
+        description: 'Rodar mesmo fora de seg-sex 09-21h'
+        type: boolean
+        default: false
+
+concurrency:
+  group: linkedin-coleta
+  cancel-in-progress: false
+
+jobs:
+  linkedin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      SUPABASE_URL: https://mjayohnvehotudjdmbwt.supabase.co
+      SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt python-jobspy
+      - name: Coletar vagas do LinkedIn (JobSpy, sem login)
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          FORCAR: ${{ inputs.forcar }}
+        run: python robo/linkedin_coletar.py
+      - name: Avisar no Telegram se a coleta LinkedIn quebrou
+        if: failure() || cancelled()
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          python robo/alertar_cli.py li_falhou "⚠️ LinkedIn: a coleta deu erro e parou. Veja em Actions > LinkedIn · Coleta de vagas."

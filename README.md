@@ -10,13 +10,14 @@ busca-vagas/
 │   └── match.py                  nota de match (0-100) com IA (Gemini)
 ├── perfil/perfil.md              perfil usado pela IA (ao editar, aumente "Versao do perfil")
 ├── supabase/                     SQL: tabelas, despertador e colunas do match
-├── .github/workflows/coleta.yml  coleta (disparada pelo despertador do Supabase)
+├── .github/workflows/gupy-coleta.yml      coleta Gupy + nota da IA (despertador do Supabase)
+├── .github/workflows/linkedin-coleta.yml  coleta LinkedIn (despertador do Supabase, em paralelo)
 └── requirements.txt
 
 ## Arquivos de saida de cada ciclo
 
 Cada execucao guarda 4 arquivos (todas, aprovadas, novas, relatorio) como anexo
-"saida_AAAAMMDD_HHMM", por 30 dias: aba Actions > Coleta Gupy > execucao > Artifacts.
+"saida_AAAAMMDD_HHMM", por 30 dias: aba Actions > Gupy · Coleta de vagas > execucao > Artifacts.
 ```
 
 ## Segredos (Settings > Secrets and variables > Actions)
