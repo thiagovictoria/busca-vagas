@@ -12,6 +12,7 @@ const CHAT = Deno.env.get("TELEGRAM_CHAT_ID") ?? "";
 const SEGREDO = Deno.env.get("TELEGRAM_WEBHOOK_SECRET") ?? "";
 const SB_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SB_KEY = Deno.env.get("GARIMPO_SECRET_KEY") ?? "";
+const LINKEDIN_ATIVO = false;
 const ANTES_DA_INSCRICAO = ["nova", "aprovada", "descartada"];
 
 async function tg(metodo: string, corpo: Record<string, unknown>) {
@@ -95,7 +96,8 @@ async function vigia() {
   } else {
     await resolver("sem_execucao", "as coletas voltaram a rodar.");
   }
-  if (min >= 11 * 60) {
+  // LinkedIn pausado no GitHub (vai para o Acer): conferencia do LinkedIn desligada por enquanto.
+  if (LINKEDIN_ATIVO && min >= 11 * 60) {
     const li = await um("robo_estado?chave=eq.linkedin_ultima_coleta_ok&select=valor");
     const horas = li ? (Date.now() - new Date(li.valor).getTime()) / 3600e3 : Infinity;
     if (horas > 3) {
