@@ -2,7 +2,7 @@
 Monitor geral (roda ao fim de cada workflow deste repositorio):
  1) se o workflow que acabou falhou, avisa no Telegram (com o link da execucao);
     se ele voltou a dar certo, avisa "✅ Resolvido";
- 2) confere as ultimas execucoes do repositorio do painel (busca-vagas-painel, publico);
+ 2) confere as ultimas execucoes do repositorio do painel (garimpo, publico);
  3) confere se o Supabase responde.
 Cada tipo de alerta: no maximo 1 vez a cada 6 h (robo_alertas).
 """
@@ -15,7 +15,7 @@ import requests
 from alertas import alertar, resolver
 from banco import Supabase
 
-PAINEL = "thiagovictoria/busca-vagas-painel"
+PAINEL = "thiagovictoria/garimpo"
 
 
 def slug(nome):

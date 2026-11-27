@@ -24,7 +24,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
-PAINEL = "https://thiagovictoria.github.io/busca-vagas-painel/"
+PAINEL = "https://thiagovictoria.github.io/garimpo/"
 NAO_AVISAR = ("eliminado",)
 MAX_POR_COLETA = 25   # acima disso, manda as 25 melhores e um aviso com o restante
 ICONE = {"candidatar": "🟢", "avaliar": "🟡", "pular": "🔵"}
