@@ -200,6 +200,11 @@ class Supabase:
                                  headers={"Prefer": "return=minimal"}, timeout=60)
         self._checar(resp)
 
+    def apagar(self, tabela, filtros):
+        resp = self.sessao.delete(f"{self.base}/{tabela}", params=filtros,
+                                  headers={"Prefer": "return=minimal"}, timeout=60)
+        self._checar(resp)
+
 
 def filtro_em(lista):
     """Monta o filtro PostgREST 'in.(...)' com aspas."""

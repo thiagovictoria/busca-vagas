@@ -43,6 +43,16 @@ async function avisar(tipo: string, texto: string, horas = 6) {
 }
 
 Deno.serve(async (req) => {
+  try {
+    return await atender(req);
+  } catch (e) {
+    await avisar("funcao_linkedin_fila", `⚠️ Supabase: a funcao "linkedin-fila" deu erro.\n${String(e).slice(0, 300)}`)
+      .catch(() => {});
+    return json({ erro: "erro interno" }, 500);
+  }
+});
+
+async function atender(req: Request): Promise<Response> {
   if (!ACER || req.headers.get("x-acer-token") !== ACER) return json({ erro: "nao autorizado" }, 401);
 
   if (req.method === "GET") {
@@ -106,4 +116,4 @@ Deno.serve(async (req) => {
     if (u.ok) ok++;
   }
   return json({ gravados: ok });
-});
+}

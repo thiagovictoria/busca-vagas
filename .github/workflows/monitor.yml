@@ -1,0 +1,44 @@
+name: Monitor de falhas
+
+# Roda ao fim de qualquer workflow deste repositorio. Avisa no Telegram se ele falhou
+# (e "✅ Resolvido" quando volta a dar certo), confere o repositorio do painel e o Supabase.
+on:
+  workflow_run:
+    workflows: ["Coleta Gupy", "Publicar funcoes do Supabase", "Teste LinkedIn (origem das vagas)", "Teste do aviso no Telegram"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  actions: read
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - name: Conferir falhas
+        env:
+          SUPABASE_URL: https://mjayohnvehotudjdmbwt.supabase.co
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GITHUB_TOKEN: ${{ github.token }}
+          WF_NOME: ${{ github.event.workflow_run.name }}
+          WF_CONCLUSAO: ${{ github.event.workflow_run.conclusion }}
+          WF_LINK: ${{ github.event.workflow_run.html_url }}
+        run: python robo/monitor.py
+
+      - name: Ultimo recurso - o proprio monitor falhou
+        if: failure()
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
+            --data-urlencode "text=⚠️ O Monitor de falhas do GitHub quebrou. Veja em Actions > Monitor de falhas." > /dev/null

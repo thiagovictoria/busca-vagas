@@ -63,6 +63,50 @@ async function limpar(chave: string) {
   await sb(`telegram_avisos?chave_unica=eq.${encodeURIComponent(chave)}`, { method: "DELETE" });
 }
 
+// ---------- Alertas de saude (robo_alertas: 1 vez a cada `horas` por tipo) ----------
+async function alertar(tipo: string, texto: string, horas = 6) {
+  const ult = await um(`robo_alertas?tipo=eq.${tipo}&select=enviado_em`).catch(() => null);
+  if (ult && Date.now() - new Date(ult.enviado_em).getTime() < horas * 3600e3) return;
+  await tg("sendMessage", { chat_id: CHAT, text: texto });
+  await sb("robo_alertas?on_conflict=tipo", {
+    method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+    body: JSON.stringify({ tipo, enviado_em: new Date().toISOString(), texto }),
+  });
+}
+
+async function resolver(tipo: string, texto: string) {
+  const ult = await um(`robo_alertas?tipo=eq.${tipo}&select=tipo`).catch(() => null);
+  if (!ult) return;
+  await sb(`robo_alertas?tipo=eq.${tipo}`, { method: "DELETE" });
+  await tg("sendMessage", { chat_id: CHAT, text: `✅ Resolvido: ${texto}`, disable_notification: true });
+}
+
+// Vigia (chamado pelo pg_cron a cada 15 min): a coleta rodou? o LinkedIn atualizou?
+async function vigia() {
+  const brt = new Date(Date.now() - 3 * 3600e3);              // Brasilia = UTC-3
+  const dia = brt.getUTCDay(), min = brt.getUTCHours() * 60 + brt.getUTCMinutes();
+  if (dia === 0 || dia === 6 || min < 9 * 60 + 45 || min > 22 * 60 + 15) return "fora do horario";
+  const ult = await um("execucoes?select=executado_em,sucesso&order=executado_em.desc&limit=1");
+  const idade = ult ? (Date.now() - new Date(ult.executado_em).getTime()) / 60e3 : Infinity;
+  if (idade > 75) {
+    await alertar("sem_execucao", "⚠️ Nenhuma coleta Gupy rodou na ultima 1h15.\n" +
+      "Causas provaveis: despertador do Supabase (pg_cron), chave do GitHub expirada no Vault " +
+      "ou GitHub Actions fora do ar.");
+  } else {
+    await resolver("sem_execucao", "as coletas voltaram a rodar.");
+  }
+  if (min >= 11 * 60) {
+    const li = await um("robo_estado?chave=eq.linkedin_ultima_coleta_ok&select=valor");
+    const horas = li ? (Date.now() - new Date(li.valor).getTime()) / 3600e3 : Infinity;
+    if (horas > 3) {
+      await alertar("li_parado", `⚠️ LinkedIn: nenhuma coleta valida ha ${isFinite(horas) ? Math.floor(horas) + " h" : "muito tempo"}.`);
+    } else {
+      await resolver("li_parado", "LinkedIn: as coletas voltaram.");
+    }
+  }
+  return "ok";
+}
+
 // Toque no botao "✅ Inscrito".
 async function botaoInscrito(cq: any) {
   const dono = String(cq.from?.id) === CHAT && String(cq.message?.chat?.id) === CHAT;
@@ -100,6 +144,16 @@ async function botaoInscrito(cq: any) {
 }
 
 Deno.serve(async (req) => {
+  try {
+    return await atender(req);
+  } catch (e) {
+    await alertar("funcao_telegram", `⚠️ Supabase: a funcao "telegram" deu erro.\n${String(e).slice(0, 300)}`)
+      .catch(() => {});
+    return new Response("erro", { status: 500 });
+  }
+});
+
+async function atender(req: Request): Promise<Response> {
   if (req.method !== "POST") return new Response("ok");
   let corpo: any = {};
   try {
@@ -125,5 +179,8 @@ Deno.serve(async (req) => {
     return new Response("ok");
   }
 
+  // 3) Vigia do pg_cron
+  if (corpo.tipo === "vigia") return new Response(await vigia());
+
   return new Response("nada a fazer", { status: 400 });
-});
+}

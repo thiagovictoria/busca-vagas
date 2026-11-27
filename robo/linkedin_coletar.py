@@ -32,7 +32,7 @@ from jobspy.model import ScraperInput
 from jobspy.util import RequestsRotating, create_session
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from alertas import alertar  # noqa: E402
+from alertas import alertar, resolver  # noqa: E402
 from banco import Supabase, filtro_em  # noqa: E402
 from coletar_vagas import CIDADES_PERMITIDAS, TERMOS, normalizar  # noqa: E402  (iguais ao garimpo)
 
@@ -148,6 +148,10 @@ def checar_saude(banco, vagas, falhas, avisos, novas, total_buscas):
     elif not vagas:
         alertar("li_zero", "⚠️ LinkedIn (JobSpy): as buscas responderam, mas nao veio nenhuma vaga. "
                            "O formato da busca publica pode ter mudado.")
+    else:
+        resolver("li_bloqueio", "LinkedIn (JobSpy): as buscas voltaram a funcionar.")
+        resolver("li_zero", "LinkedIn (JobSpy): as buscas voltaram a trazer vagas.")
+    resolver("li_falhou", "LinkedIn: a coleta voltou a rodar sem erro.")
     if avisos and avisos > max(5, len(vagas) * 0.3):
         alertar("li_cartao", f"⚠️ LinkedIn (JobSpy): {avisos} vagas da lista foram ignoradas por falta de cargo/"
                              "empresa/local. O formato da lista mudou (atualizar o JobSpy?).")
@@ -179,8 +183,11 @@ def main():
     desde = date.fromisoformat(op.desde) if op.desde else None
     ate = date.fromisoformat(op.ate) if op.ate else None
 
-    banco = Supabase()
     agora = datetime.now(BRT)
+    if not desde and os.environ.get("FORCAR") != "true" and (agora.weekday() >= 5 or not 9 <= agora.hour <= 21):
+        print("LinkedIn: fora de seg-sex 09-21h - nada a fazer.")
+        return
+    banco = Supabase()
     horas = horas_busca(banco, agora, desde)
     total_buscas = len(TERMOS) * len(LOCAIS)
     print(f"LinkedIn: buscando vagas das ultimas {horas} h"
@@ -191,7 +198,12 @@ def main():
         fim = ate or agora.date()
         vagas = {k: v for k, v in vagas.items()
                  if v["publicado_dia"] and desde <= date.fromisoformat(v["publicado_dia"]) <= fim}
+    fds = [k for k, v in vagas.items()                  # publicadas no sabado/domingo: descartadas
+           if v["publicado_dia"] and date.fromisoformat(v["publicado_dia"]).weekday() >= 5]
+    for k in fds:
+        del vagas[k]
     lista = list(vagas.values())
+    print(f"LinkedIn: {len(fds)} vagas de fim de semana descartadas")
     print(f"LinkedIn: {len(lista)} vagas unicas | {len(falhas)} buscas falharam | {avisos} cartoes ignorados")
     for f in falhas[:5]:
         print("   falha:", f[:160])
