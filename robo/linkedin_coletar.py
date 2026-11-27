@@ -21,6 +21,7 @@ Carga de datas especificas:  python robo/linkedin_coletar.py --desde 2026-11-25 
 import argparse
 import os
 import random
+import signal
 import sys
 import time
 from collections import Counter
@@ -77,23 +78,50 @@ def horas_busca(banco, agora, desde):
 CALMO = bool(os.environ.get("LINKEDIN_DESDE"))   # carga de dias: bem mais devagar, para nao ser bloqueado
 
 
+LIMITE_BUSCA_S = 90          # uma busca travada (sem resposta) e abortada
+LIMITE_TOTAL_S = 15 * 60     # a etapa de buscas nunca passa de 15 min (nao atrasa a proxima coleta Gupy)
+
+
+class Demorou(Exception):
+    pass
+
+
+def _alarme(*_):
+    raise Demorou("busca sem resposta (travou)")
+
+
 def buscar(horas):
     vagas, falhas, avisos = {}, [], 0
+    inicio = time.time()
+    signal.signal(signal.SIGALRM, _alarme)
+    feitas, bloqueado = 0, False
     for termo in TERMOS:
         for tag, local, remoto in LOCAIS:
+            if time.time() - inicio > LIMITE_TOTAL_S:
+                falhas.append(f"{termo} | {tag}: interrompida (limite de {LIMITE_TOTAL_S // 60} min)")
+                continue
+            bloqueado = bloqueado or (feitas >= 4 and len(falhas) == feitas and not vagas)
+            if bloqueado:                    # as 4 primeiras buscas falharam: LinkedIn bloqueando, desiste logo
+                falhas.append(f"{termo} | {tag}: nao tentada (LinkedIn bloqueando)")
+                continue
+            feitas += 1
             posts = []
             for tentativa in range(3):                       # 429 (bloqueio temporario): espera e tenta de novo
                 li = LinkedInGarimpo()
                 li.remoto = remoto
+                signal.alarm(LIMITE_BUSCA_S)
                 try:
                     posts += li.scrape(ScraperInput(site_name=["linkedin"], search_term=termo, location=local,
                                                     hours_old=horas, results_wanted=POR_BUSCA, verbose=0))
                 except Exception as e:
                     li.error = str(e)
+                finally:
+                    signal.alarm(0)
                 avisos += sum(1 for w in li.warnings if "skipping job" in w)
                 if not li.error:
                     break
-                time.sleep(45 * (tentativa + 1))
+                if tentativa < 2:
+                    time.sleep(45 * (tentativa + 1))
             if li.error:
                 falhas.append(f"{termo} | {tag}: {li.error}")
             for p in posts:
