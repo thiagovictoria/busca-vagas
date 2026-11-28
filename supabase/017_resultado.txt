@@ -1,0 +1,2 @@
+HTTP 403: {"message":"Missing required permission(s): database_read","error":{"missing_permissions":["database_read"]}}
+{"message":"Missing required permission(s): database_read","error":{"missing_permissions":["database_read"]}}
