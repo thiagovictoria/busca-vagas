@@ -30,24 +30,27 @@ ini = rpc("initialize", {"protocolVersion": "2025-03-26", "capabilities": {},
 print(json.dumps(ini, ensure_ascii=False)[:800])
 requests.post(URL, headers=CAB, json={"jsonrpc": "2.0", "method": "notifications/initialized"}, timeout=30)
 tools = rpc("tools/list", id_=2)
-for t in tools.get("result", {}).get("tools", []):
-    print("\n=== FERRAMENTA:", t["name"])
-    print((t.get("description") or "")[:600])
-    print(json.dumps(t.get("inputSchema"), ensure_ascii=False, indent=1)[:2500])
+lista = tools.get("result", {}).get("tools", [])
+bv = next(t for t in lista if t["name"] == "buscar_vagas")
+print(json.dumps(bv["inputSchema"], ensure_ascii=False)[-2500:])
 
-# busca de exemplo com a primeira ferramenta que parecer de busca
-busca = next((t for t in tools.get("result", {}).get("tools", []) if "search" in t["name"] or "busca" in t["name"]), None)
-if busca:
-    props = (busca.get("inputSchema") or {}).get("properties", {})
-    args = {}
-    for k in props:
-        kl = k.lower()
-        if any(x in kl for x in ("query", "keyword", "termo", "cargo", "title", "search", "q")) and not args:
-            args[k] = "analista de dados"
-    for k in props:
-        if any(x in k.lower() for x in ("city", "cidade")):
-            args[k] = "Rio de Janeiro"
-    print("\n--- chamando", busca["name"], args)
-    res = rpc("tools/call", {"name": busca["name"], "arguments": args}, id_=3)
-    print(json.dumps(res, ensure_ascii=False)[:6000])
-sys.exit(0)
+
+def chamar(nome, args, n):
+    res = rpc("tools/call", {"name": nome, "arguments": args}, id_=n)
+    try:
+        txt = res["result"]["content"][0]["text"]
+    except Exception:
+        return print(json.dumps(res, ensure_ascii=False)[:1500])
+    print(f"### {nome} {json.dumps(args, ensure_ascii=False)}\n{txt[:2500]}")
+    return txt
+
+
+t = chamar("buscar_vagas", {"title": "inteligência econômica", "locations": ["Rio de Janeiro - RJ", "Curitiba - PR", "Belo Horizonte - MG"]}, 3)
+chamar("buscar_vagas", {"title": "analista de dados", "jobsType": ["remoto"], "page": 2}, 4)
+chamar("buscar_vagas", {"title": "FP&A"}, 5)
+try:
+    vid = json.loads(t)["vagas"][0]["id"]
+except Exception:
+    vid = "959312"
+chamar("detalhar_vaga", {"id": str(vid)}, 6)
+chamar("detalhar_vaga", {"id": "1"}, 7)
