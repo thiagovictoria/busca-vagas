@@ -1,208 +1,42 @@
-Validos: 33 de 135
-
-## btgpactual: total=217 br/remoto=213 alvo=89
-   - Analista Asset Servicing | Product Owner - Innovation (RJ / SP) | Rio de Janeiro, Brazil  | 2026-11-16
-   -  Analista Automatizador de Testes (QA) | IT OffShore LUX  | São Paulo, Brazil | 2026-11-16
-   - Analista BTG Empresas - Adquirência e Cash Management (Banking PJ) | São Paulo | 2026-11-16
-   - Analista Compliance Jr | Regulatório | São Paulo | 2026-11-16
-   - Analista de Asset Servicing | Escrituração  | São Paulo | 2026-11-16
-   - Analista de Asset Servicing | Investment Compliance - Enquadramento de Fundos | São Paulo | 2026-11-16
-   - Analista de Asset Servicing | Pricing Derivatives | São Paulo | 2026-11-16
-   - Analista de Automação e IA| Innovation - Asset Servicing  | Rio de janeiro | 2026-11-25
-   - Analista de Business Transformation | Consumer & Digital | São Paulo | 2026-11-16
-   - Analista de Client Services Jr - Broker dealer US | São Paulo | 2026-11-16
-   - Analista de Compliance | KYP | São Paulo | 2026-11-16
-   - Analista de Compliance | Monitoramento Offshore e Digital Assets | São Paulo | 2026-11-16
-   - Analista de Comunicação e Conteúdo  | São Paulo | 2026-11-16
-   - Analista de Contabilidade | Entity Controlling | São Paulo | 2026-11-16
-   - Analista de Conteúdo - Plataformas Digitais  | São Paulo, São Paulo, Brazil | 2026-11-16
-## quintoandar: total=99 br/remoto=78 alvo=36
-   - Analista de Planejamento e Performance | Sales Operations - Afirmativa PcD | Brasil | 2026-11-18
-   - Analista de Planejamento e Performance Sênior (vaga afirmativa PCD) | São Paulo, São Paulo, Brazil | 2026-11-18
-   - Grupo QuintoAndar | Analista Comercial Júnior (Closing / OPS For Sale / Marketplace) | São Paulo, São Paulo, Brazil | 2026-11-26
-   - Grupo QuintoAndar | Analista Comercial Sênior - BDR | São Paulo, São Paulo, Brazil | 2026-11-25
-   - Grupo QuintoAndar | Analista Compliance Pleno | São Paulo, São Paulo, Brazil | 2026-11-18
-   - Grupo QuintoAndar | Analista Compliance Sênior | São Paulo, São Paulo, Brazil | 2026-11-18
-   - Grupo QuintoAndar | Analista de Cobrança (Evictions) [Vaga Afirmativa para Pessoas com Deficiência] | São Paulo, São Paulo, Brazil | 2026-11-18
-   - Grupo QuintoAndar | Analista de Inside Sales 2 Pleno | São Paulo, São Paulo, Brazil | 2026-11-18
-   - Grupo QuintoAndar | Analista de Inside Sales B2B Júnior (Imovelweb) | Brasil | 2026-11-27
-   - Grupo QuintoAndar | Analista de Inside Sales Pleno (Consórcio) | Brasil | 2026-11-18
-   - Grupo QuintoAndar | Analista de Operações 2 Pleno (Credenciamento & Aquisição) - Afirmativa PcD | Brasil | 2026-11-23
-   - Grupo QuintoAndar | Analista de Planejamento e Performance 2 - Negócios (Afirmativa PcD) | Brasil | 2026-11-18
-   - Grupo QuintoAndar | Analista de Planejamento e Performance - Supply Photos (PcD) | Brasil | 2026-11-18
-   - Grupo QuintoAndar | Analista de Qualidade Operacional Sênior (Foco em IA - Consórcio) | São Paulo, São Paulo, Brazil | 2026-11-26
-   - Grupo QuintoAndar | Analista de Reclame Aqui | São Paulo, São Paulo, Brazil | 2026-11-26
-## inter: total=89 br/remoto=86 alvo=29
-   - BANCO DE TALENTOS (OPORTUNIDADES DE ESTÁGIO) | FINANCE  | Belo Horizonte, MG; São Paulo, SP | 2026-11-23
-   - COLLECTION ANALYST III | UNSECURED DEBT COLLECTION | Belo Horizonte, MG | 2026-11-27
-   - COMMERCIAL ANALYST III | WHOLESALE COMMERCIAL OPERATIONS SP | São Paulo, SP | 2026-11-25
-   - CONTENT & CRM ANALYST JUNIOR | Belo Horizonte, MG | 2026-11-23
-   - CREDIT ANALYST III | CORPORATE CREDIT ANALYSIS MG | Belo Horizonte, MG | 2026-11-26
-   - CYBER SECURITY ANALYST I | APPSEC | Belo Horizonte, MG | 2026-11-23
-   - DATA ENGINEER II | BANKING, FINANCE & GROWTH MG | Belo Horizonte, MG | 2026-11-23
-   - DATA ENGINEER III  | Belo Horizonte, MG | 2026-11-23
-   - DATA ENGINEER III | DATA & AI PLATFORM GLOBAL MG | Belo Horizonte, MG; São Paulo, SP | 2026-11-23
-   - DATA ENGINEER II | MARKETING STRATEGY MG | Belo Horizonte, MG | 2026-11-23
-   - DATA SCIENCE COORDINATOR | CREDIT & COLLECTIONS | Belo Horizonte, MG; Curitiba, PR; Recife, PE; São Paulo, SP | 2026-11-23
-   - DATA SCIENTIST III | DATA ENGINEERING & SCIENCE | Belo Horizonte, MG; Curitiba, PR; Recife, PE; São Paulo, SP | 2026-11-23
-   - Data Scientist III - Growth / CRM | Belo Horizonte, MG | 2026-11-23
-   - GROWTH ANALYST PLENO | Belo Horizonte, MG | 2026-11-23
-   - GROWTH ANALYST PLENO | Belo Horizonte, MG | 2026-11-23
-## c6bank: total=166 br/remoto=165 alvo=28
-   - Analista de Analytics Jr | Fraud Prevention | São Paulo, Brazil | 2026-11-27
-   - Analista de Analytics Pleno | Prevenção a Fraudes  | São Paulo, Brazil | 2026-11-27
-   - Analista de Compliance Sênior | Compliance Regulatório | São Paulo, Brazil | 2026-11-27
-   - Analista de CRM Júnior | Marketing | São Paulo, Brazil | 2026-11-27
-   - Analista de ESG Pleno | Social | São Paulo, Brazil | 2026-11-27
-   - Analista de Infraestrutura Sênior | Infrastructure Serv  | São Paulo, Brazil | 2026-11-27
-   - Analista de Liquidez Sênior | Riscos | São Paulo, Brazil | 2026-11-27
-   - Analista de Negócios Sênior | Consignado | São Paulo, Brazil | 2026-11-27
-   - Analista de Negócios Sênior | Parcerias e Loyalties | São Paulo, Brazil | 2026-11-27
-   - Analista de Operações Sênior | Monitoração Financeira | São Paulo, Brazil | 2026-11-27
-   - Analista de Planejamento Comercial Pleno | PJ  | São Paulo, Brazil | 2026-11-27
-   - Analista de Planejamento Sênior | Planejamento Comercial - Segmento Alta Renda | São Paulo, Brazil | 2026-11-27
-   - Analista de Políticas de Crédito Pleno | Crédito | São Paulo, Brazil | 2026-11-27
-   - Analista de Políticas de Recuperação de Crédito Pleno | Pessoa Jurídica  | São Paulo, Brazil | 2026-11-27
-   - Analista de Prevenção a Fraude Sênior | Fraud Prevention  | São Paulo, Brazil | 2026-11-27
-## xpinc: total=109 br/remoto=74 alvo=21
-   - Analista Auditoria de Processos Pleno | São Paulo, SP | 2026-11-11
-   - Analista Contábil Sênior | Offshore | São Paulo, SP | 2026-11-17
-   - Analista de Dados e Estratégia de Campanhas | São Paulo, SP | 2026-11-27
-   - Analista de Dados Sênior | Vaga exclusiva para Pessoa com Deficiência | São Paulo, SP | 2026-11-12
-   - Analista de Pricing | Seguro de Pessoas & Previdência | São Paulo, SP | 2026-09-28
-   - Analista de Produtos | XP Asset | São Paulo, SP | 2026-11-13
-   - Analista de Suporte - Serviços Financeiros | Vaga exclusiva para Pessoa com Deficiência | São Paulo, SP | 2026-10-27
-   - Analista Fiscal Senior | São Paulo, SP | 2026-11-11
-   - Analista Sênior de Talent Acquisition l Corporate Functions | São Paulo, SP | 2026-11-05
-   - Analista Sênior | Estruturação e Governança de Fundos  | São Paulo, SP | 2026-11-18
-   - Assistente Financeiro | Banco de Talentos Exclusivo PCD | São Paulo, SP | 2026-11-18
-   - Banco de Talentos | Business Analytics | São Paulo, SP | 2026-08-02
-   - Banco de Talentos | Business Intelligence | São Paulo, SP | 2026-08-02
-   - Business Analyst | Segmento Trader | São Paulo, SP | 2026-10-19
-   - Cientista de Dados | São Paulo, SP | 2026-07-14
-## stone: total=247 br/remoto=247 alvo=16
-   - Analista Comercial de Retenção - Exclusiva para Pessoas com Deficiência (PcD) | Híbrido (RJ) | Híbrido, Rio de Janeiro | 2026-11-05
-   - Analista Comercial - Inside Sales - Vaga Exclusiva para Pessoas com Deficiência (PcD) |Rio de Janeiro,  RJ | Híbrido, Rio de Janeiro | 2026-11-05
-   - Analista de Atendimento Ativo (foco em Recuperação de Terminais) - Rio de  Janeiro/RJ | Rio De Janeiro, Rio De Janeiro, Brasil | 2026-11-05
-   - Analista de Growth Analytics | Sênior (Híbrido/SP) | Sao Paulo, Sao Paulo, Brasil | 2026-11-09
-   - Analista de Relacionamento com o Cliente | Rio de Janeiro/RJ | Rio De Janeiro, Rio De Janeiro, Brasil | 2026-11-05
-   - Analista de Relacionamento com o Cliente - Vaga Exclusiva para Pessoas com Deficiência (PcD) | Rio de  Janeiro/RJ | Rio De Janeiro, Rio De Janeiro, Brasil | 2026-11-05
-   -  Analista de Sales Operations PL  | Rio De Janeiro, Rio De Janeiro, Brasil | 2026-11-24
-   - Analista Júnior  de Políticas de Crédito / Crédit Business Analyst  | Sao Paulo, Sao Paulo, Brasil | 2026-11-05
-   - Analista Pleno de Gestão de Portfólio de Crédito (Riscos) | Pleno (Hibrido/SP) | Sao Paulo, Sao Paulo, Brasil | 2026-11-09
-   - Analista Sênior de Risco de Pagamentos | (Híbrido/SP) | Sao Paulo, Sao Paulo, Brasil | 2026-11-24
-   - Analista Sênior de Tesouraria Proprietária/ALM | (Presencial/SP) | Remoto | 2026-11-10
-   - [Banco de Talentos] Analista Comercial de Retenção | Híbrido (RJ) | Híbrido, Rio de Janeiro | 2026-11-13
-   - [GenAI] Sênior Analytics Engineer - híbrido Florianópolis | Florianopolis, Santa Catarina, Brasil | 2026-11-05
-   - Staff Data Scientis - Prevenção a Fraude (Remoto) | Sao Paulo, Sao Paulo, Brasil | 2026-11-26
-   - (VITTA) Analista Júnior de Atendimento (Benefícios) | Híbrido/SP | Sao Paulo, Sao Paulo, Brasil | 2026-11-06
-## gitlab: total=244 br/remoto=222 alvo=13
-   - Data Scientist, Enterprise Analytics | Remote, United Kingdom | 2026-11-27
-   - Director, Analytics Engineering  | Remote, Canada; Remote, United States | 2026-11-06
-   - Director, FP&A | Remote, United States | 2026-11-06
-   - Director of Engineering, Database Excellence | Remote, Canada; Remote, United States | 2026-11-06
-   - Major Account Executive, Financial Services - US East  | Remote, United States | 2026-11-06
-   - People Technology Analyst - Workday | Remote, United States | 2026-11-06
-   - Regional Sales Director, Financial Services - NYC  | Remote, United States | 2026-11-06
-   - Senior Data Scientist, Enterprise Analytics | Remote, Canada; Remote, United States | 2026-11-26
-   - Senior Manager, Data Science | Remote, Canada; Remote, United States | 2026-11-06
-   - Staff Backend Engineer, Database Automation (Go) | Remote, Canada; Remote, United States | 2026-11-20
-   - Strategic Account Executive, Financial Services - Brazil | Remote, Brazil | 2026-11-06
-   - Strategic Account Executive, Financial Services - US Central    | Remote, United States | 2026-11-18
-   - Strategic Account Executive, Financial Services - US East  | Remote, United States | 2026-11-06
-## stripe: total=771 br/remoto=114 alvo=13
-   - AMER Data Analyst - Sales Strategy and Operations | Chicago, US Remote, SF, NYC, Seattle | 2026-11-19
-   - Analyst Relations Senior Manager | Remote in the US | 2026-11-19
-   - Events Lead, Product & Financial Services | South San Francisco, New York City, or Remote  | 2026-11-19
-   - Product Manager, Finance Operations | US-Remote | 2026-11-19
-   - Risk Operations Analyst | Chicago, Atlanta, US-Remote, Toro | 2026-11-23
-   - Risk Operations Analyst - Restricted Business Operations  | Chicago, Atlanta, US-Remote, Toro | 2026-11-23
-   - Sales Manager, Billing | San Francisco, New York, Seattle, Chicago, Atlanta, Remote in the US | 2026-11-23
-   - Security Analyst  | US Remote | 2026-11-25
-   - Software Engineer, Revenue and Financial Automation | San Francisco, New York City, Seattle, Chicago, US-Remote | 2026-11-19
-   - Specialist Solutions Architect, Billing | Remote | 2026-11-19
-   - Specialist Solutions Architect, Data | SF, NY, Remote | 2026-11-19
-   - Staff Product Manager, Billing  | SF, NY, SEA, Remote-US | 2026-11-19
-   - Startup Products Strategy & Operations, Insights & Analytics | Remote US | 2026-11-19
-## ebanx: total=40 br/remoto=25 alvo=9
-   - Data Science Specialist | Curitiba | On-site | 2026-11-27
-   - Mid-Level FP&A Analyst | Curitiba | On-site | 2026-11-27
-   - Payments & Partnership Operations Senior Analyst | Curitiba or São Paulo | On-site | 2026-10-28
-   - Product Design Analyst | Affirmative Job Opening for Diverse Talent | Curitiba | Hybrid | 2026-11-27
-   - Project Management Senior Analyst | Curitiba | On-site | 2026-11-27
-   - Senior Analytics & Intelligence Analyst | Curitiba | 2026-11-27
-   - Senior Product Analyst | Financial Products | Curitiba or São Paulo | Hybrid | 2026-10-28
-   - Senior Product Analyst | Payout | Curitiba or São Paulo | On-site | 2026-11-27
-   - Senior Travel & Expenses Analyst | São Paulo or Curitiba | On-site | 2026-11-27
-## twilio: total=114 br/remoto=114 alvo=8
-   - Billing Operations Analyst 1 | Remote - Mexico | 2026-11-27
-   - Commercial Finance Manager, Carrier Relations | Remote - US | 2026-11-17
-   - Payroll Tax and Compliance Analyst | Remote - Ireland | 2026-11-27
-   - Senior Analytics Engineer | Remote - US | 2026-11-18
-   - Senior Financial Manager, Partnerships | Remote - US | 2026-11-17
-   - Senior International Payroll Analyst | Remote - Ireland | 2026-11-27
-   - Staff Data Engineer | Remote - Ireland | 2026-11-27
-   - Staff Software Engineer (L4) Data Platform | Remote - US | 2026-11-17
-## airbnb: total=200 br/remoto=31 alvo=7
-   - Operations Engineer, BizTech | Remote- USA | 2026-11-10
-   - Senior Data Scientist, Guest & Host | Remote | 2026-11-10
-   - Senior Data Scientist, People Analytics & Research | Remote - USA | 2026-11-10
-   - Senior Software Engineer, Analytics Infrastructure | Brazil | 2026-11-10
-   - Senior Staff Data Scientist, Guest & Host Marketplace AI | Remote | 2026-11-10
-   - Software Engineer, Analytics Infrastructure | Brazil | 2026-11-10
-   - Staff Data Scientist - Martech Platform (ML/Algos) | Remote - USA | 2026-11-20
-## databricks: total=889 br/remoto=87 alvo=7
-   - Enterprise Account Executive, Federal Financials | Remote - Washington D.C. | 2026-11-19
-   - Enterprise Account Executive - Financial Services | Remote - New York | 2026-11-20
-   - Enterprise Account Executive - Financial Services | Remote - Illinois; Remote - New York; Remote - Texas | 2026-11-20
-   - Enterprise Account Executive - Financial Services | Northeast - United States; Remote - Massachusetts; Remote - New York | 2026-11-23
-   - Lakebase Associate Director, Financial Services | Remote - New York | 2026-11-25
-   - Staff Technical Solutions Engineer, Data & AI | Sao Paulo, Brazil | 2026-11-19
-   - Strategic Enterprise Account Executive - Financial Services | Remote - Virginia; Remote - Washington D.C. | 2026-11-20
-## gympass: total=85 br/remoto=54 alvo=7
-   - Analista de Atendimento ao Cliente  - Vaga Afirmativa para Pessoas com Deficiência | Brazil (São Paulo - Hybrid) | 2026-11-26
-   - Analista de Experiência do Cliente  - Vaga Afirmativa para Pessoas com Deficiência | Brazil (Remote) | 2026-11-26
-   - Analista de Prevenção a Fraudes e Risco (Vaga Afirmativa para Pessoas com Deficiência) | Brazil (São Paulo - Hybrid) | 2026-11-19
-   - Analista de Suporte ao Cliente (CX)  - Vaga Afirmativa para Pessoas com Deficiência | Brazil (São Paulo - Hybrid) | 2026-11-26
-   - Analytics Engineer (AI) | Martech | Brazil (Remote) | 2026-11-18
-   - CX Fraud and Risk Analyst (Vaga Afirmativa para Pessoas com Deficiência) | Brazil (São Paulo - Hybrid) | 2026-11-19
-   - Staff Product Manager - Financial Wellness (New Ventures) | Brazil (Remote) | 2026-11-18
-## wildlifestudios: total=15 br/remoto=15 alvo=7
-   - Ad Monetization Analyst  | São Paulo - SP | 2026-11-19
-   - Associate AI Automation Analyst | São Paulo, Brazil | 2026-11-25
-   - Associate Data Engineer | São Paulo, Brazil | 2026-10-23
-   - Business Analyst - Growth & User Acquisition | São Paulo, São Paulo, Brazil | 2026-11-05
-   - FP&A Analyst | São Paulo, Brazil | 2026-11-04
-   - Junior IT Support Analyst | São Paulo, São Paulo, Brazil | 2026-10-02
-   - Senior Data Scientist | São Paulo, Brazil | 2026-10-06
-## jusbrasil: total=21 br/remoto=20 alvo=5
-   - Analytics Engineer [Vaga Afirmativa para PCD] | Remoto | 2026-05-15
-   - Customer Success Analyst | São Paulo/SP | 2026-10-15
-   - Senior Analytics Engineer | Brasil | 2026-04-28
-   - Senior Data Engineer  | Brasil | 2026-05-19
-   - Senior Data Engineer [Vaga Afirmativa para PCD] | Remoto | 2026-05-15
-## getnet: total=46 br/remoto=16 alvo=4
-   - FP&A Analyst | Brazil- São Paulo | 2026-11-12
-   - Mid-Level Tax Analyst | Brazil- São Paulo | 2026-11-12
-   - Senior Implementation Support Analyst | Brazil- São Paulo | 2026-11-12
-   - Treasury Analyst | Reserve Driver | Brazil- São Paulo | 2026-11-12
-## vtex: total=27 br/remoto=15 alvo=1
-   - Analytics Engineer - Campaign Intelligence [Ads] | Brazil | 2026-10-27
-## arco: total=380 br/remoto=0 alvo=0
-## blip: total=2 br/remoto=1 alvo=0
-## canonical: total=319 br/remoto=0 alvo=0
-## cloudflare: total=532 br/remoto=1 alvo=0
-## datadog: total=392 br/remoto=73 alvo=0
-## elastic: total=376 br/remoto=2 alvo=0
-## incognia: total=5 br/remoto=3 alvo=0
-## mongodb: total=424 br/remoto=5 alvo=0
-## n26: total=27 br/remoto=0 alvo=0
-## nubank: total=0 br/remoto=0 alvo=0
-## nuvem: total=33 br/remoto=3 alvo=0
-## okta: total=360 br/remoto=7 alvo=0
-## pagarme: total=0 br/remoto=0 alvo=0
-## rdstation: total=1 br/remoto=1 alvo=0
-## remote: total=2 br/remoto=0 alvo=0
-## wise: total=18 br/remoto=0 alvo=0
-
-Invalidos: 99(404) accenture(404) afya(404) alice(404) ambev(404) asaas(404) automattic(404) azos(404) bancointer(404) bitso(404) buser(404) cargox(404) catho(404) ciandt(404) cielo(404) cit(404) clip(404) cloudwalk(404) conexasaude(404) confluent(404) conta(404) contaazul(404) contabilizei(404) cora(404) creditas(404) dasa(404) deel(404) descomplica(404) dlocal(404) dock(404) doordash(404) ebanxbr(404) ebanxpay(404) encora(404) endava(404) frete(404) globant(404) globo(404) gupy(404) hashicorp(404) hotmart(404) ifood(404) iugu(404) justos(404) kavak(404) kenoby(404) kovi(404) loft(404) loggi(404) madeiramadeira(404) mercadobitcoin(404) mercadolibre(404) mercadolivre(404) minuto(404) mutant(404) neon(404) nu(404) nubankbr(404) nuvemshop(404) olist(404) omie(404) pagbank(404) pagseguro(404) passei(404) paypal(404) petlove(404) picpay(404) pier(404) pipefy(404) pismo(404) raizen(404) rappi(404) revolut(404) sami(404) sanar(404) shopify(404) solides(404) stefanini(404) stoneco(404) stonepagamentos(404) stoodi(404) sympla(404) take(404) takeblip(404) thoughtworks(404) tiendanube(404) toptal(404) totvs(404) ultragaz(404) unico(404) vagas(404) vale(404) vindi(404) vittude(404) warren(404) wellhub(404) willbank(404) xpinvestimentos(404) zapsign(404) zenklub(404) zenvia(404) zup(404)
+## btgpactual: total=217 no_filtro=1
+   - [cidade] Database Reliability Engineer Sênior | IT Infrastructure | São Paulo-SP / Rio de Janeiro-RJ | pub 2026-01-12 | upd 2026-11-18
+## quintoandar: total=99 no_filtro=6
+   - [brasil] Grupo QuintoAndar | Especialista de Performance & Analytics – Incentivos | Brasil | pub 2026-10-13 | upd 2026-11-27
+   - [brasil] Grupo QuintoAndar | Senior Data Scientist | Brasil | pub 2025-09-12 | upd 2026-11-18
+   - [brasil] Grupo QuintoAndar | Senior Data Scientist (Women Applicants Only) | Brasil | pub 2026-07-13 | upd 2026-11-18
+   - [brasil] Grupo QuintoAndar | Staff Data Engineer (Women Applicants Only) | Brasil | pub 2026-07-06 | upd 2026-11-18
+   - [brasil] Grupo QuintoAndar | Staff Data Scientist | Brasil | pub 2025-09-12 | upd 2026-11-18
+   - [brasil] Grupo QuintoAndar | Staff Data Scientist (Women Applicants Only) | Brasil | pub 2026-07-06 | upd 2026-11-18
+## inter: total=89 no_filtro=7
+   - [cidade] DATA ENGINEER II | BANKING, FINANCE & GROWTH MG | Belo Horizonte, MG | pub 2026-11-11 | upd 2026-11-23
+   - [cidade] DATA ENGINEER III | Belo Horizonte, MG | pub 2026-09-25 | upd 2026-11-23
+   - [cidade] DATA ENGINEER III | DATA & AI PLATFORM GLOBAL MG | Belo Horizonte, MG; São Paulo, SP | pub 2026-10-09 | upd 2026-11-23
+   - [cidade] DATA ENGINEER II | MARKETING STRATEGY MG | Belo Horizonte, MG | pub 2026-09-15 | upd 2026-11-23
+   - [cidade] DATA SCIENCE COORDINATOR | CREDIT & COLLECTIONS | Belo Horizonte, MG; Curitiba, PR; Recife, PE; São Paulo, SP | pub 2026-10-15 | upd 2026-11-23
+   - [cidade] DATA SCIENTIST III | DATA ENGINEERING & SCIENCE | Belo Horizonte, MG; Curitiba, PR; Recife, PE; São Paulo, SP | pub 2026-09-29 | upd 2026-11-23
+   - [cidade] Data Scientist III - Growth / CRM | Belo Horizonte, MG | pub 2026-10-14 | upd 2026-11-23
+## c6bank: total=166 no_filtro=0
+## xpinc: total=109 no_filtro=0
+## stone: total=247 no_filtro=1
+   - [remoto] Staff Data Scientis - Prevenção a Fraude (Remoto) | Sao Paulo, Sao Paulo, Brasil | pub 2026-11-26 | upd 2026-11-26
+## ebanx: total=40 no_filtro=3
+   - [cidade] Data Science Specialist | Curitiba | On-site | pub 2026-11-03 | upd 2026-11-27
+   - [cidade] Mid-Level FP&A Analyst | Curitiba | On-site | pub 2026-11-24 | upd 2026-11-27
+   - [cidade] Senior Analytics & Intelligence Analyst | Curitiba | pub 2026-10-05 | upd 2026-11-27
+## gympass: total=85 no_filtro=1
+   - [remoto] Analytics Engineer (AI) | Martech | Brazil (Remote) | pub 2026-10-27 | upd 2026-11-18
+## wildlifestudios: total=15 no_filtro=0
+## jusbrasil: total=21 no_filtro=4
+   - [remoto] Analytics Engineer [Vaga Afirmativa para PCD] | Remoto | pub 2026-05-14 | upd 2026-05-15
+   - [brasil] Senior Analytics Engineer | Brasil | pub 2026-04-15 | upd 2026-04-28
+   - [brasil] Senior Data Engineer | Brasil | pub 2025-11-06 | upd 2026-05-19
+   - [remoto] Senior Data Engineer [Vaga Afirmativa para PCD] | Remoto | pub 2026-05-14 | upd 2026-05-15
+## getnet: total=46 no_filtro=0
+## vtex: total=27 no_filtro=1
+   - [brasil] Analytics Engineer - Campaign Intelligence [Ads] | Brazil | pub 2026-10-06 | upd 2026-10-27
+## incognia: total=5 no_filtro=0
+## nuvem: total=33 no_filtro=0
+## rdstation: total=1 no_filtro=0
+## blip: total=2 no_filtro=0
+## datadog: total=392 no_filtro=0
+campos: absolute_url, application_deadline, company_name, data_compliance, first_published, id, internal_job_id, language, location, metadata, requisition_id, title, updated_at
