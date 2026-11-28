@@ -1,13 +1,13 @@
-## btgpactual: total=217 no_filtro=1
+## btgpactual (greenhouse): total=217 no_filtro=1
    - [cidade] Database Reliability Engineer Sênior | IT Infrastructure | São Paulo-SP / Rio de Janeiro-RJ | pub 2026-01-12 | upd 2026-11-18
-## quintoandar: total=99 no_filtro=6
+## quintoandar (greenhouse): total=99 no_filtro=6
    - [brasil] Grupo QuintoAndar | Especialista de Performance & Analytics – Incentivos | Brasil | pub 2026-10-13 | upd 2026-11-27
    - [brasil] Grupo QuintoAndar | Senior Data Scientist | Brasil | pub 2025-09-12 | upd 2026-11-18
    - [brasil] Grupo QuintoAndar | Senior Data Scientist (Women Applicants Only) | Brasil | pub 2026-07-13 | upd 2026-11-18
    - [brasil] Grupo QuintoAndar | Staff Data Engineer (Women Applicants Only) | Brasil | pub 2026-07-06 | upd 2026-11-18
    - [brasil] Grupo QuintoAndar | Staff Data Scientist | Brasil | pub 2025-09-12 | upd 2026-11-18
    - [brasil] Grupo QuintoAndar | Staff Data Scientist (Women Applicants Only) | Brasil | pub 2026-07-06 | upd 2026-11-18
-## inter: total=89 no_filtro=7
+## inter (greenhouse): total=89 no_filtro=7
    - [cidade] DATA ENGINEER II | BANKING, FINANCE & GROWTH MG | Belo Horizonte, MG | pub 2026-11-11 | upd 2026-11-23
    - [cidade] DATA ENGINEER III | Belo Horizonte, MG | pub 2026-09-25 | upd 2026-11-23
    - [cidade] DATA ENGINEER III | DATA & AI PLATFORM GLOBAL MG | Belo Horizonte, MG; São Paulo, SP | pub 2026-10-09 | upd 2026-11-23
@@ -15,28 +15,54 @@
    - [cidade] DATA SCIENCE COORDINATOR | CREDIT & COLLECTIONS | Belo Horizonte, MG; Curitiba, PR; Recife, PE; São Paulo, SP | pub 2026-10-15 | upd 2026-11-23
    - [cidade] DATA SCIENTIST III | DATA ENGINEERING & SCIENCE | Belo Horizonte, MG; Curitiba, PR; Recife, PE; São Paulo, SP | pub 2026-09-29 | upd 2026-11-23
    - [cidade] Data Scientist III - Growth / CRM | Belo Horizonte, MG | pub 2026-10-14 | upd 2026-11-23
-## c6bank: total=166 no_filtro=0
-## xpinc: total=109 no_filtro=0
-## stone: total=247 no_filtro=1
+## c6bank (greenhouse): total=166 no_filtro=0
+## xpinc (greenhouse): total=109 no_filtro=0
+## stone (greenhouse): total=247 no_filtro=1
    - [remoto] Staff Data Scientis - Prevenção a Fraude (Remoto) | Sao Paulo, Sao Paulo, Brasil | pub 2026-11-26 | upd 2026-11-26
-## ebanx: total=40 no_filtro=3
+## ebanx (greenhouse): total=40 no_filtro=3
    - [cidade] Data Science Specialist | Curitiba | On-site | pub 2026-11-03 | upd 2026-11-27
    - [cidade] Mid-Level FP&A Analyst | Curitiba | On-site | pub 2026-11-24 | upd 2026-11-27
    - [cidade] Senior Analytics & Intelligence Analyst | Curitiba | pub 2026-10-05 | upd 2026-11-27
-## gympass: total=85 no_filtro=1
+## gympass (greenhouse): total=85 no_filtro=1
    - [remoto] Analytics Engineer (AI) | Martech | Brazil (Remote) | pub 2026-10-27 | upd 2026-11-18
-## wildlifestudios: total=15 no_filtro=0
-## jusbrasil: total=21 no_filtro=4
+## wildlifestudios (greenhouse): total=15 no_filtro=0
+## jusbrasil (greenhouse): total=21 no_filtro=4
    - [remoto] Analytics Engineer [Vaga Afirmativa para PCD] | Remoto | pub 2026-05-14 | upd 2026-05-15
    - [brasil] Senior Analytics Engineer | Brasil | pub 2026-04-15 | upd 2026-04-28
    - [brasil] Senior Data Engineer | Brasil | pub 2025-11-06 | upd 2026-05-19
    - [remoto] Senior Data Engineer [Vaga Afirmativa para PCD] | Remoto | pub 2026-05-14 | upd 2026-05-15
-## getnet: total=46 no_filtro=0
-## vtex: total=27 no_filtro=1
+## getnet (greenhouse): total=46 no_filtro=0
+## vtex (greenhouse): total=27 no_filtro=1
    - [brasil] Analytics Engineer - Campaign Intelligence [Ads] | Brazil | pub 2026-10-06 | upd 2026-10-27
-## incognia: total=5 no_filtro=0
-## nuvem: total=33 no_filtro=0
-## rdstation: total=1 no_filtro=0
-## blip: total=2 no_filtro=0
-## datadog: total=392 no_filtro=0
+## incognia (greenhouse): total=5 no_filtro=0
+## nuvem (greenhouse): total=33 no_filtro=0
+## rdstation (greenhouse): total=1 no_filtro=0
+## blip (greenhouse): total=2 no_filtro=0
+## capco (greenhouse): total=710 no_filtro=4
+   - [cidade] Analytics I / Híbrido - Macaé | Brazil - Rio de Janeiro | pub 2026-11-11 | upd 2026-11-11
+   - [remoto] Integration & Database Developer  - COM INGLÊS - Remoto | Brazil - Sao Paulo | pub 2026-10-09 | upd 2026-10-22
+   - [remoto] Senior Data Governance - Com Ingles - Remoto | Brazil - Sao Paulo | pub 2026-10-05 | upd 2026-10-22
+   - [remoto] Sr Data Migration / Data Quality - COM INGLÊS - Remoto | Brazil - Sao Paulo | pub 2026-10-09 | upd 2026-10-22
+## agilize (greenhouse): total=2 no_filtro=0
+## ifoodcarreiras (greenhouse): total=66 no_filtro=9
+   - [brasil] Analytics Engineer Especialista: Qualificação de Oferta e Catálogo | Brasil | pub 2026-11-25 | upd 2026-11-25
+   - [brasil] Cientista de Dados Especialista | Brasil | pub 2020-12-14 | upd 2026-11-19
+   - [brasil] Cientista de Dados Especialista - Busca | Brasil | pub 2026-10-30 | upd 2026-11-19
+   - [brasil] Cientista de Dados Especialista - Busca | Brasil | pub 2026-10-30 | upd 2026-11-19
+   - [brasil] Cientista de Dados Especialista - LCM (LLM) | Brasil | pub 2026-11-17 | upd 2026-11-19
+   - [brasil] Cientista de Dados Especialista - Modelagem de Crédito | Brasil | pub 2026-11-19 | upd 2026-11-19
+   - [remoto] Data Security Specialist | Remoto | pub 2026-07-29 | upd 2026-11-19
+   - [brasil] Especialista Senior em Ciencia de Dados — Crédito | Brasil | pub 2026-10-29 | upd 2026-11-19
+   - [brasil] Staff Data Scientist - Logistics Intelligence | Brasil | pub 2026-05-14 | upd 2026-11-19
+## agibank (greenhouse): total=107 no_filtro=0
+## arcoeducacao (greenhouse): total=29 no_filtro=0
+## hotmartcareersbr (greenhouse): total=16 no_filtro=0
+## assessoriadeinvestimentosxp (greenhouse): total=20 no_filtro=0
+## launchpadtechnologiesinc (greenhouse): total=9 no_filtro=0
+## ilia (greenhouse): total=7 no_filtro=0
+## isaac (greenhouse): total=0 no_filtro=0
+## wikimedia (greenhouse): total=13 no_filtro=2
+   - [remoto] Group Product Manager, Data Platforms | Remote | pub 2026-11-06 | upd 2026-11-12
+   - [remoto] Senior Data Scientist, Safety & Security | Remote | pub 2026-09-17 | upd 2026-11-10
+invalidos: linx zenvia hotmart pismo aurum looqbox olx grupoolx meta nubankcareers nubankcarreiras picpaycarreiras creditascarreiras loftcarreiras olistcarreiras hotmartcarreiras zupcarreiras ciandtcarreiras cloudwalkcareers cloudwalkinc docktech dockcarreiras pagbankcarreiras mercadopago rappicarreiras kavakcareers neoncarreiras stonecarreiras stoneco stoneempregos btg btgcarreiras itau itaucarreiras bradesco santander santanderbrasil vivo telefonica tim claro globocarreiras petrobras vale valecarreiras ambevcarreiras natura naturaco boticario grupoboticario magalu luizalabs americanas b3 b3carreiras cvc localiza movida suzano gerdau embraer
 campos: absolute_url, application_deadline, company_name, data_compliance, first_published, id, internal_job_id, language, location, metadata, requisition_id, title, updated_at
