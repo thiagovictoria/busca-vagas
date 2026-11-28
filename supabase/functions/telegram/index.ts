@@ -89,7 +89,8 @@ async function vigia() {
   const dia = brt.getUTCDay(), min = brt.getUTCHours() * 60 + brt.getUTCMinutes();
   if (dia === 0 || dia === 6 || min < 9 * 60 + 45 || min > 22 * 60 + 15) return "fora do horario";
   for (const [tabela, tipo, nome] of [["gupy_execucoes", "sem_execucao", "Gupy"],
-                                       ["solides_execucoes", "solides_sem_execucao", "Sólides"]]) {
+                                       ["solides_execucoes", "solides_sem_execucao", "Sólides"],
+                                       ["greenhouse_execucoes", "greenhouse_sem_execucao", "Greenhouse"]]) {
     const ult = await um(`${tabela}?select=executado_em,sucesso&order=executado_em.desc&limit=1`);
     const idade = ult ? (Date.now() - new Date(ult.executado_em).getTime()) / 60e3 : Infinity;
     if (idade > 75) {
