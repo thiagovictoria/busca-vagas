@@ -59,7 +59,7 @@ def main():
 
     # Supabase responde?
     try:
-        Supabase().selecionar("robo_estado", "chave", filtros={"limit": 1}, passo=1)
+        Supabase().selecionar("sistema_estado", "chave", filtros={"limit": 1}, passo=1)
         resolver("supabase_fora", "Supabase: voltou a responder.")
     except Exception as e:
         alertar("supabase_fora", f"⚠️ Supabase nao respondeu ao monitor: {str(e)[:200]}")
