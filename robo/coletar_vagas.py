@@ -296,14 +296,15 @@ def main():
         return 0
 
     banco = Supabase()
-    execucoes = [linha_para_execucao(x) for x in banco.selecionar("execucoes", "ciclo,busca_inicio,sucesso")]
+    execucoes = [linha_para_execucao(x) for x in banco.selecionar("gupy_execucoes", "ciclo,busca_inicio,sucesso")]
 
     # --- Protecao 2: nao repete ciclo ja gravado com sucesso ---
     if not opcoes.forcar and any(e["sucesso"] and para_utc(e["ciclo_utc"]) == ciclo for e in execucoes):
         print(f"Ciclo {brt(ciclo)} ja foi executado com sucesso. Nada a fazer.")
         return 0
 
-    banco_vagas = {x["chave_unica"]: linha_para_vaga(x) for x in banco.selecionar("vagas", COLUNAS_LEITURA_VAGAS)}
+    banco_vagas = {x["chave_unica"]: linha_para_vaga(x) for x in banco.selecionar("garimpo_vagas", COLUNAS_LEITURA_VAGAS,
+                                                                          filtros={"plataforma": "eq.gupy"})}
 
     janela_ciclo_inicio = ciclo - timedelta(hours=1)
     inicio_busca = definir_inicio_busca(ciclo, execucoes)
@@ -453,18 +454,18 @@ def main():
                 cont["encerradas"] += 1
 
     # --- Gravacao no Supabase (vagas -> candidaturas -> execucao) ---
-    banco.upsert("vagas", [vaga_para_linha(r) for r in novas_vagas])
+    banco.upsert("garimpo_vagas", [vaga_para_linha(r) for r in novas_vagas])
     campos_atualizacao = list(dados_robo_campos()) + [
         "termos_busca", "consulta_local", "vezes_vista", "ultimo_visto_ciclo_brt", "ultimo_visto_em_brt",
         "encerrada_na_plataforma", "encerrada_detectada_em_brt"]
-    banco.upsert("vagas", [vaga_para_linha({k: r.get(k) for k in campos_atualizacao}) for r in vistas_de_novo])
+    banco.upsert("garimpo_vagas", [vaga_para_linha({k: r.get(k) for k in campos_atualizacao}) for r in vistas_de_novo])
     if encerradas:
         for i in range(0, len(encerradas), 100):
-            banco.atualizar("vagas", {"chave_unica": filtro_em(encerradas[i:i + 100])},
+            banco.atualizar("garimpo_vagas", {"chave_unica": filtro_em(encerradas[i:i + 100])},
                             vaga_para_linha({"encerrada_na_plataforma": True,
                                              "encerrada_detectada_em_brt": brt(executado_em, True)}))
     # Candidatura: criada uma unica vez com status "nova"; se ja existir, nao mexe
-    banco.upsert("candidaturas", [{"chave_unica": r["chave_unica"], "status": "nova"} for r in novas_vagas],
+    banco.upsert("garimpo_candidaturas", [{"chave_unica": r["chave_unica"], "status": "nova"} for r in novas_vagas],
                  ignorar_existentes=True)
 
     # --- Conferencia dos ciclos do dia (no ciclo da varredura) ---
@@ -519,10 +520,10 @@ def main():
         "novas_aprovadas_chaves": [x["chave_unica"] for x in novas if x["passou_filtro"]],
         "rastreio": rastreio,
     }
-    banco.upsert("execucoes", [execucao_para_linha(registro_execucao)], conflito="ciclo")
+    banco.upsert("gupy_execucoes", [execucao_para_linha(registro_execucao)], conflito="ciclo")
 
     # --- Arquivos de saida do ciclo (guardados pelo GitHub como anexo da execucao) ---
-    status_cand = {x["chave_unica"]: x["status"] for x in banco.selecionar("candidaturas", "chave_unica,status")}
+    status_cand = {x["chave_unica"]: x["status"] for x in banco.selecionar("garimpo_candidaturas", "chave_unica,status")}
     gravar_saida(ciclo, executado_em, janela_ciclo_inicio, inicio_busca, varredura,
                  saida_vagas, todas, relatorio, rastreio, status_cand)
 

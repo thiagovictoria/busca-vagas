@@ -244,13 +244,14 @@ def calcular(resposta, vaga):
 # ==========================================
 # PROGRAMA PRINCIPAL
 # ==========================================
-COLUNAS = ("chave_unica,titulo,empresa,descricao,cidade,estado,modalidade,tipo_contrato,"
+COLUNAS = ("chave_unica,plataforma,titulo,empresa,descricao,cidade,estado,modalidade,tipo_contrato,"
            "salario_label,salario_min,salario_max,senioridade_titulo,passou_filtro,link,encerrada_na_plataforma,publicado_em")
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--limite", type=int, default=MAX_VAGAS_POR_EXECUCAO)
+    parser.add_argument("--plataforma", default="gupy", help="avalia so as vagas desta plataforma (gupy, solides)")
     opcoes = parser.parse_args()
 
     perfil, numero = ler_perfil()
@@ -258,12 +259,13 @@ def main():
     banco = Supabase()
 
     # So vagas nunca avaliadas (cada vaga e avaliada uma unica vez)
-    vagas = banco.selecionar("vagas", COLUNAS, filtros={"match_avaliado_em": "is.null"},
+    vagas = banco.selecionar("garimpo_vagas", COLUNAS, filtros={"match_avaliado_em": "is.null",
+                                                         "plataforma": f"eq.{opcoes.plataforma}"},
                              ordem="publicado_em.desc")
     total_pendentes = len(vagas)
     vagas = vagas[:opcoes.limite]
 
-    print(f"=== MATCH COM IA === perfil {versao} | pendentes: {total_pendentes} | nesta execucao: {len(vagas)}")
+    print(f"=== MATCH COM IA ({opcoes.plataforma}) === perfil {versao} | pendentes: {total_pendentes} | nesta execucao: {len(vagas)}")
     if not vagas:
         print("Nenhuma vaga para avaliar.")
         return 0
@@ -289,7 +291,7 @@ def main():
                 "match_perfil_versao": versao,
                 "match_modelo": modelo,
             })
-            banco.atualizar("vagas", {"chave_unica": filtro_em([v["chave_unica"]])}, resultado)
+            banco.atualizar("garimpo_vagas", {"chave_unica": filtro_em([v["chave_unica"]])}, resultado)
             ok += 1
             avaliadas.append({**v, **resultado})
             el = f" | ELIMINATORIO: {resultado['match_eliminatorio']}" if resultado["match_eliminatorio"] else ""

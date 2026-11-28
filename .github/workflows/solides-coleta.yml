@@ -1,0 +1,65 @@
+name: Sólides · Coleta de vagas e nota da IA
+
+# Vagas da Solides (MCP publico e oficial, sem login), com as mesmas regras da Gupy.
+# Disparo: despertador no Supabase (pg_cron), seg-sex 09:01 a 21:01 de Brasilia, junto com a Gupy.
+# Trava propria: uma coleta lenta de uma plataforma nunca atrasa a outra.
+on:
+  workflow_dispatch:
+    inputs:
+      dia:
+        description: 'Carga de um dia (AAAA-MM-DD): so vagas publicadas nesse dia. Vazio = coleta normal'
+        required: false
+        default: ''
+      forcar:
+        description: 'Rodar mesmo fora do horario'
+        type: boolean
+        default: false
+
+concurrency:
+  group: solides-coleta
+  cancel-in-progress: false
+
+jobs:
+  coleta:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SUPABASE_URL: https://mjayohnvehotudjdmbwt.supabase.co
+      SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt
+
+      - name: Coletar vagas e gravar no Supabase
+        env:
+          DIA: ${{ inputs.dia }}
+          FORCAR: ${{ inputs.forcar }}
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          args=()
+          if [ -n "$DIA" ]; then args+=(--dia "$DIA"); fi
+          if [ "$FORCAR" = "true" ]; then args+=(--forcar); fi
+          python robo/solides_coletar.py "${args[@]}"
+
+      - name: Match com IA (avalia uma vez cada vaga Solides ainda sem nota)
+        if: always()
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python robo/match.py --plataforma solides
+
+      - name: Avisar no Telegram se a coleta Solides falhou
+        if: failure() || cancelled()
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          python robo/alertar_cli.py solides_falhou "⚠️ Sólides: a coleta falhou. Veja em Actions > Sólides · Coleta de vagas."

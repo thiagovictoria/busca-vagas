@@ -62,7 +62,7 @@ def horas_busca(banco, agora):
     """Desde a ultima coleta que deu certo, menos 2 h (min. 3 h, max. 72 h). Enquanto o LinkedIn
     bloquear, a janela cresce ate a proxima coleta valida (assim nenhuma vaga se perde)."""
     try:
-        ult = banco.selecionar("robo_estado", "valor", filtros={"chave": "eq.linkedin_ultima_coleta_ok"})
+        ult = banco.selecionar("sistema_estado", "valor", filtros={"chave": "eq.linkedin_ultima_coleta_ok"})
         desde_ok = datetime.fromisoformat(ult[0]["valor"]) if ult else None
     except Exception:
         desde_ok = None
@@ -275,7 +275,7 @@ def main():
           "| por dia:", dict(Counter(v["publicado_dia"] for v in novas)))
     checar_saude(banco, lista, falhas, avisos, aprovadas, total_buscas)
     if len(falhas) < total_buscas * 0.2:   # coleta valida: a proxima busca a partir daqui
-        banco.upsert("robo_estado", [{"chave": "linkedin_ultima_coleta_ok", "valor": agora.isoformat(),
+        banco.upsert("sistema_estado", [{"chave": "linkedin_ultima_coleta_ok", "valor": agora.isoformat(),
                                       "atualizado_em": datetime.now(timezone.utc).isoformat()}], conflito="chave")
 
 

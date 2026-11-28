@@ -24,7 +24,7 @@ def alertar(tipo, texto, horas=6):
     from avisar import enviar
     try:
         banco = Supabase()
-        ult = banco.selecionar("robo_alertas", "enviado_em", filtros={"tipo": f"eq.{tipo}"})
+        ult = banco.selecionar("sistema_alertas", "enviado_em", filtros={"tipo": f"eq.{tipo}"})
     except Exception as e:  # Supabase fora do ar: avisa assim mesmo
         try:
             enviar(f"{texto}\n\n(⚠️ Supabase tambem nao respondeu: {str(e)[:150]})")
@@ -39,7 +39,7 @@ def alertar(tipo, texto, horas=6):
                 print(f"ALERTA ({tipo}) ja avisado ha pouco: {texto}")
                 return
         enviar(texto)
-        banco.upsert("robo_alertas", [{"tipo": tipo, "enviado_em": datetime.now(timezone.utc).isoformat(),
+        banco.upsert("sistema_alertas", [{"tipo": tipo, "enviado_em": datetime.now(timezone.utc).isoformat(),
                                        "texto": texto[:500]}], conflito="tipo")
         print(f"ALERTA ({tipo}) enviado: {texto}")
     except Exception as e:
@@ -51,9 +51,9 @@ def resolver(tipo, texto):
     texto = html.escape(texto, quote=False)
     try:
         banco = Supabase()
-        if not banco.selecionar("robo_alertas", "tipo", filtros={"tipo": f"eq.{tipo}"}):
+        if not banco.selecionar("sistema_alertas", "tipo", filtros={"tipo": f"eq.{tipo}"}):
             return
-        banco.apagar("robo_alertas", {"tipo": f"eq.{tipo}"})
+        banco.apagar("sistema_alertas", {"tipo": f"eq.{tipo}"})
         if _telegram_ok():
             from avisar import enviar
             enviar(f"✅ Resolvido: {texto}", silencioso=True)

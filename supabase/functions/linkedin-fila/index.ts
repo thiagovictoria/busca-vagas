@@ -35,13 +35,13 @@ const json = (d: unknown, status = 200) =>
 
 async function avisar(tipo: string, texto: string, horas = 6) {
   if (!TG_TOKEN || !TG_CHAT) return false;
-  const ult = await sb(`robo_alertas?tipo=eq.${tipo}&select=enviado_em`).then((x) => x.json()).catch(() => []);
+  const ult = await sb(`sistema_alertas?tipo=eq.${tipo}&select=enviado_em`).then((x) => x.json()).catch(() => []);
   if (ult?.[0] && Date.now() - new Date(ult[0].enviado_em).getTime() < horas * 3600e3) return false;
   await fetch(`https://api.telegram.org/bot${TG_TOKEN}/sendMessage`, {
     method: "POST", headers: { "content-type": "application/json" },
     body: JSON.stringify({ chat_id: TG_CHAT, text: texto }),
   });
-  await sb("robo_alertas?on_conflict=tipo", {
+  await sb("sistema_alertas?on_conflict=tipo", {
     method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
     body: JSON.stringify({ tipo, enviado_em: new Date().toISOString(), texto }),
   });
@@ -141,11 +141,11 @@ async function tg(texto: string, silencioso = false) {
 
 async function etapa1(c: any): Promise<Response> {
   if (c.acao === "marcador") {
-    const r = await sb("robo_estado?chave=eq.linkedin_ultima_coleta_ok&select=valor").then((x) => x.json());
+    const r = await sb("sistema_estado?chave=eq.linkedin_ultima_coleta_ok&select=valor").then((x) => x.json());
     return json({ valor: r?.[0]?.valor ?? null });
   }
   if (c.acao === "marcar" && typeof c.valor === "string" && !isNaN(Date.parse(c.valor))) {
-    const r = await sb("robo_estado?on_conflict=chave", {
+    const r = await sb("sistema_estado?on_conflict=chave", {
       method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
       body: JSON.stringify({ chave: "linkedin_ultima_coleta_ok", valor: c.valor, atualizado_em: new Date().toISOString() }),
     });
@@ -181,9 +181,9 @@ async function etapa1(c: any): Promise<Response> {
     return json({ enviado: await avisar(tipo, String(c.texto ?? "").slice(0, 600), horas) });
   }
   if (c.acao === "resolver") {
-    const ult = await sb(`robo_alertas?tipo=eq.${tipo}&select=tipo`).then((x) => x.json()).catch(() => []);
+    const ult = await sb(`sistema_alertas?tipo=eq.${tipo}&select=tipo`).then((x) => x.json()).catch(() => []);
     if (!ult?.[0]) return json({ resolvido: false });
-    await sb(`robo_alertas?tipo=eq.${tipo}`, { method: "DELETE" });
+    await sb(`sistema_alertas?tipo=eq.${tipo}`, { method: "DELETE" });
     await tg(`✅ Resolvido: ${String(c.texto ?? "").slice(0, 300)}`, true);
     return json({ resolvido: true });
   }

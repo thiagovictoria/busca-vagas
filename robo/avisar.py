@@ -4,10 +4,11 @@ Aviso no Telegram quando aparecem vagas novas.
 Chamado pelo match.py ao final de cada execucao, com as vagas que acabaram de ser avaliadas.
 Avisa todas as vagas avaliadas (candidatar, avaliar e pular), menos as eliminadas,
 as encerradas na plataforma e as que voce ja descartou no painel.
-Manda UMA MENSAGEM POR VAGA (maior nota primeiro), com botoes "Ver na Gupy" e "✅ Inscrito".
-O botao "Inscrito" e tratado pela funcao "telegram" do Supabase (supabase/functions/telegram),
-que marca a vaga como "Em analise" e apaga a mensagem. O numero de cada mensagem fica na tabela
-telegram_avisos, para a mensagem sumir tambem quando a inscricao e marcada pelo site.
+Manda UMA MENSAGEM POR VAGA (maior nota primeiro), com botoes "Ver na <plataforma>", "✅ Inscrito"
+e "🗑 Descartar". Os botoes sao tratados pela funcao "telegram" do Supabase (supabase/functions/telegram):
+Inscrito marca a vaga como "Em analise", Descartar manda para "Descartadas", e a mensagem some.
+O numero de cada mensagem fica na tabela telegram_mensagens, para a mensagem sumir tambem quando
+a vaga e marcada (inscrita ou descartada) pelo site.
 Todas chegam com som. Se nao houver nada novo, nao manda nada.
 
 Variaveis (no GitHub: secrets TELEGRAM_TOKEN e TELEGRAM_CHAT_ID). Sem elas, nao faz nada.
@@ -32,6 +33,8 @@ NOME_REC = {"candidatar": "Candidatar", "avaliar": "Avaliar", "pular": "Pular"}
 CONTRATO = {"vacancy_type_effective": "CLT", "vacancy_legal_entity": "PJ"}
 SP = ZoneInfo("America/Sao_Paulo")
 MODALIDADE = {"remote": "Remoto", "hybrid": "Híbrido", "on-site": "Presencial"}
+NOME_PLATAFORMA = {"gupy": "Gupy", "solides": "Sólides"}
+SO_DIA = {"solides"}   # plataformas que informam so o dia da publicacao (sem hora)
 
 
 def configurado():
@@ -43,8 +46,9 @@ def enviar(texto, botoes=None, silencioso=False):
     corpo = {"chat_id": chat, "text": texto, "parse_mode": "HTML", "disable_web_page_preview": True,
              "disable_notification": silencioso}
     if botoes:  # (texto, url) abre link; (texto, None, dados) e botao de acao
-        corpo["reply_markup"] = {"inline_keyboard": [[
-            {"text": b[0], "url": b[1]} if b[1] else {"text": b[0], "callback_data": b[2]} for b in botoes]]}
+        links = [{"text": b[0], "url": b[1]} for b in botoes if b[1]]
+        acoes = [{"text": b[0], "callback_data": b[2]} for b in botoes if not b[1]]
+        corpo["reply_markup"] = {"inline_keyboard": [linha for linha in (links, acoes) if linha]}
     r = requests.post(f"https://api.telegram.org/bot{token}/sendMessage", timeout=30, json=corpo)
     if not r.ok:
         # nunca imprime o token: so o status e a descricao do Telegram
@@ -66,6 +70,8 @@ def quando(v):
         return ""
     hoje = datetime.now(SP).date()
     dia = "hoje" if d.date() == hoje else ("ontem" if (hoje - d.date()).days == 1 else d.strftime("%d/%m"))
+    if v.get("plataforma") in SO_DIA:
+        return f"Publicada {dia}"
     return f"Publicada {dia}, {d:%H:%M}"
 
 
@@ -75,11 +81,15 @@ def montar(v):
     rec = v.get("match_recomendacao")
     detalhes = " · ".join(x for x in (e(v.get("empresa")), e(local(v)),
                                        CONTRATO.get(v.get("tipo_contrato"), "")) if x)
-    linhas = [f'{ICONE.get(rec, "•")} <b>{NOME_REC.get(rec, rec or "")} · {v.get("nota_match", "")}</b>',
+    fonte = NOME_PLATAFORMA.get(v.get("plataforma") or "gupy", "")
+    linhas = [f'{ICONE.get(rec, "•")} <b>{NOME_REC.get(rec, rec or "")} · {v.get("nota_match", "")}</b> · {fonte}',
               f'<b>{e(v.get("titulo"))}</b>', detalhes]
     if quando(v):
         linhas.append(f"<i>{quando(v)}</i>")
-    botoes = ([("Ver na Gupy", v["link"])] if v.get("link") else []) + [("✅ Inscrito", None, f"insc:{v.get('chave_unica') or 'teste'}")]
+    chave = v.get("chave_unica") or "teste"
+    nome = NOME_PLATAFORMA.get(v.get("plataforma") or "gupy", "site")
+    botoes = (([(f"Ver na {nome}", v["link"])] if v.get("link") else [])
+              + [("✅ Inscrito", None, f"insc:{chave}"), ("🗑 Descartar", None, f"desc:{chave}")])
     return "\n".join(linhas), botoes
 
 
@@ -90,7 +100,7 @@ def guardar_mensagens(enviadas):
     try:
         from banco import Supabase
         chat = os.environ["TELEGRAM_CHAT_ID"]
-        Supabase().upsert("telegram_avisos", [{"chave_unica": c, "chat_id": chat, "message_id": m}
+        Supabase().upsert("telegram_mensagens", [{"chave_unica": c, "chat_id": chat, "message_id": m}
                                               for c, m in enviadas.items()])
     except Exception as e:
         print(f"Aviso no Telegram: nao consegui guardar os numeros das mensagens ({e})")
@@ -102,7 +112,7 @@ def descartadas(chaves):
         return set()
     try:
         from banco import Supabase, filtro_em
-        linhas = Supabase().selecionar("candidaturas", "chave_unica",
+        linhas = Supabase().selecionar("garimpo_candidaturas", "chave_unica",
                                        filtros={"chave_unica": filtro_em(list(chaves)), "status": "eq.descartada"})
         return {l["chave_unica"] for l in linhas}
     except Exception as e:
@@ -152,11 +162,12 @@ if __name__ == "__main__":
                     "nota_match": 97, "match_recomendacao": "candidatar", "publicado_em": agora},
                    {"titulo": "Analista de Dados Sênior (exemplo)", "empresa": "Outra Empresa",
                     "cidade": "Rio de Janeiro", "modalidade": "on-site", "tipo_contrato": "vacancy_legal_entity",
+                    "plataforma": "solides",
                     "link": PAINEL, "nota_match": 68, "match_recomendacao": "avaliar", "publicado_em": agora},
                    {"titulo": "Analista de Pricing Pl (exemplo)", "empresa": "Mais Uma", "cidade": "Rio de Janeiro",
                     "modalidade": "hybrid", "link": PAINEL, "nota_match": 41, "match_recomendacao": "pular",
                     "publicado_em": agora}]
-        enviar("✅ Teste do Garimpo: toque em \"✅ Inscrito\" numa das vagas de exemplo; ela deve sumir.")
+        enviar("✅ Teste do Garimpo: toque em \"✅ Inscrito\" ou \"🗑 Descartar\" numa das vagas de exemplo; ela deve sumir.")
         for v in exemplo:
             time.sleep(1.1)
             texto, botoes = montar(v)
