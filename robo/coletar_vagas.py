@@ -118,27 +118,31 @@ def cargo_fora_do_perfil(titulo):
     return None
 
 
-def resumo_cargo(cortadas):
-    """Porta 1: vagas com cargo fora do perfil NAO sao gravadas; fica so este resumo na execucao.
-    cortadas = lista de (termo, titulo, empresa)."""
-    por_termo = {}
-    for termo, _, _ in cortadas:
-        por_termo[termo] = por_termo.get(termo, 0) + 1
-    return {"total": len(cortadas), "por_termo": dict(sorted(por_termo.items(), key=lambda x: -x[1])),
-            "exemplos": [f"{t} | {(ti or '')[:80]} | {(e or '')[:40]}" for t, ti, e in cortadas[:20]]}
+def resumo_porta1(cortadas):
+    """Porta 1: vagas com cargo fora do perfil ou local fora NAO sao gravadas; fica so este resumo na execucao.
+    cortadas = lista de (motivo, titulo, empresa, local) com motivo "cargo: termo" ou "local"."""
+    por_motivo = {}
+    for m, *_ in cortadas:
+        por_motivo[m] = por_motivo.get(m, 0) + 1
+    return {"total": len(cortadas),
+            "cargo": sum(1 for m, *_ in cortadas if m.startswith("cargo")),
+            "local": sum(1 for m, *_ in cortadas if m == "local"),
+            "por_motivo": dict(sorted(por_motivo.items(), key=lambda x: -x[1])),
+            "exemplos": [f"{m} | {(t or '')[:70]} | {(e or '')[:30]} | {(l or '')[:30]}" for m, t, e, l in cortadas[:25]]}
 
 
-def separar_cargo(linhas):
-    """Tira das linhas novas as de cargo fora do perfil (porta 1: nao vao para o banco).
+def separar_porta1(linhas):
+    """Tira das linhas novas as reprovadas por cargo ou local (porta 1: nao vao para o banco).
     -> (linhas que ficam, resumo para o rastreio da execucao)."""
     ficam, cortadas = [], []
     for l in linhas:
         m = l.get("motivo_descarte") or ""
-        if m.startswith("cargo: "):
-            cortadas.append((m[7:], l.get("titulo"), l.get("empresa")))
+        if m.startswith("cargo: ") or m == "local":
+            local = ", ".join(x for x in (l.get("cidade"), l.get("estado"), l.get("pais")) if x) or l.get("modalidade")
+            cortadas.append((m, l.get("titulo"), l.get("empresa"), local))
         else:
             ficam.append(l)
-    return ficam, resumo_cargo(cortadas)
+    return ficam, resumo_porta1(cortadas)
 
 
 SENIOR = re.compile(r"\b(senior|sr\.?|iii)\b", re.IGNORECASE)
@@ -394,7 +398,7 @@ def main():
     novas_vagas = []        # registros completos (inserir)
     vistas_de_novo = []     # registros parciais (atualizar so colunas do robo)
     saida_vagas = []
-    cortadas_cargo = []     # porta 1: (termo, titulo, empresa) das que nao foram gravadas
+    cortadas_porta1 = []    # porta 1: (motivo, titulo, empresa, local) das que nao foram gravadas
 
     for jid, item in vagas_por_id.items():
         v = item["bruta"]
@@ -413,9 +417,14 @@ def main():
             cont["fim_de_semana"] += 1  # publicada no sabado/domingo: descartada
             continue
         cargo = cargo_fora_do_perfil(v.get("name") or "")
-        if cargo and chave not in banco_vagas:
-            cortadas_cargo.append((cargo, v.get("name"), v.get("careerPageName")))
-            continue  # porta 1: cargo fora do perfil nao e gravado (fica so a contagem no rastreio)
+        local_fora = modalidade != "remote" and normalizar(cidade) not in CIDADES_PERMITIDAS
+        if (cargo or local_fora) and chave not in banco_vagas:
+            # porta 1: cargo fora do perfil ou local fora nao sao gravados (fica so a contagem no rastreio)
+            cortadas_porta1.append((f"cargo: {cargo}" if cargo else "local", v.get("name"), v.get("careerPageName"),
+                                    ", ".join(x for x in (cidade, v.get("state")) if x) or modalidade))
+            if not cargo:
+                cont["local"] += 1
+            continue
         if cargo:
             passou, motivo = False, f"cargo: {cargo}"
         elif modalidade != "remote" and normalizar(cidade) not in CIDADES_PERMITIDAS:
@@ -566,7 +575,7 @@ def main():
         "adiadas_para_proximo_ciclo": cont["posterior"],
         "ignoradas_fora_do_periodo": ignoradas_periodo,
         "descartadas_local": cont["local"],
-        "cortadas_cargo_nao_gravadas": len(cortadas_cargo),
+        "porta1_nao_gravadas": len(cortadas_porta1),
         "aprovadas": cont["aprovadas"],
         "novas_no_ciclo": cont["novas"],
         "novas_aprovadas": cont["novas_aprovadas"],
@@ -579,7 +588,7 @@ def main():
         "total_no_banco": len(banco_vagas),
         "ciclos_do_dia": ciclos_do_dia,
     }
-    rastreio["cargo_fora_porta1"] = resumo_cargo(cortadas_cargo)
+    rastreio["porta1_nao_gravadas"] = resumo_porta1(cortadas_porta1)
     registro_execucao = {
         "ciclo_utc": ciclo.isoformat(),
         "busca_inicio_utc": inicio_busca.isoformat(),

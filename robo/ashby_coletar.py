@@ -24,7 +24,7 @@ import requests
 
 from alertas import alertar, resolver
 from banco import Supabase, filtro_em
-from coletar_vagas import BRT, cargo_fora_do_perfil, separar_cargo
+from coletar_vagas import BRT, cargo_fora_do_perfil, separar_porta1
 from greenhouse_coletar import (HORARIOS_DO_DIA, classificar_local, inicio_periodo, marcar_encerradas,
                                 termos_do_titulo)
 
@@ -159,7 +159,7 @@ def main():
                                                           filtros={"chave_unica": filtro_em(chaves[i:i + 100])})}
     novas = [para_linha(j, emp, termos, agora_utc, ciclo)
              for k, (j, emp, termos) in candidatas.items() if f"{PLATAFORMA}:{k}" not in ja]
-    novas, cortadas_cargo = separar_cargo(novas)   # porta 1: cargo fora do perfil nao e gravado
+    novas, porta1 = separar_porta1(novas)   # porta 1: cargo fora do perfil / local fora nao sao gravados
     if novas:
         banco.upsert("garimpo_vagas", novas)
         banco.upsert("garimpo_candidaturas", [{"chave_unica": l["chave_unica"], "status": "nova"} for l in novas],
@@ -186,12 +186,12 @@ def main():
         "vagas_com_termos": por_termo,
         "vagas_unicas_no_periodo": len(candidatas),
         "descartadas_fim_de_semana": len(fds),
-        "descartadas_local": sum(1 for l in novas if l["motivo_descarte"] == "local"),
+        "descartadas_local": porta1["local"],
         "novas_no_ciclo": len(novas),
         "novas_aprovadas": len(aprovadas),
         "encerradas_detectadas": encerradas,
         "novas_chaves": [l["chave_unica"] for l in aprovadas],
-        "rastreio": {"cargo_fora_porta1": cortadas_cargo, "falhas": falhas[:20], "horas_manual": op.horas},
+        "rastreio": {"porta1_nao_gravadas": porta1, "falhas": falhas[:20], "horas_manual": op.horas},
     }
     banco.upsert("ashby_execucoes", [relatorio], conflito="ciclo")
 
