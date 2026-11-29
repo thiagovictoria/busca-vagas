@@ -2,10 +2,12 @@
 Coleta de vagas da LEVER para o garimpo (mesmas regras da Greenhouse/Ashby/Gupy).
 
 Fonte: Postings API publica da Lever (api.lever.co/v0/postings/<empresa>?mode=json), sem login.
-Como na Greenhouse, nao ha busca geral: cada empresa tem o seu painel (EMPRESAS abaixo).
-O Jobgether e um agregador: publica vagas de empresas parceiras (o nome da empresa vai na descricao).
-- Termos no TITULO, filtro de local, periodo pela data de criacao (createdAt), fim de semana
+Cada empresa tem o seu painel (EMPRESAS abaixo). Destaque: Jobgether, agregador de vagas remotas
+que publica vagas de empresas parceiras "based in Brazil".
+- Termos no TITULO, filtro de local, periodo pela data de criacao da vaga (createdAt), fim de semana
   descartado, seg-sex 09-21h: tudo igual a greenhouse_coletar.py (funcoes reaproveitadas).
+- O Jobgether repete vagas de empresas que ja estao na lista (ex.: CI&T): a copia do Jobgether e
+  ignorada quando o mesmo titulo ja veio do painel da empresa (nesta coleta ou nos ultimos 30 dias).
 - Chave: lever:<id>. Tabelas: garimpo_vagas (plataforma='lever'), garimpo_candidaturas, lever_execucoes.
 - Encerradas: vaga Lever aberta no banco que sumiu do painel da empresa (so empresas que responderam).
 
@@ -27,13 +29,15 @@ import requests
 from alertas import alertar, resolver
 from banco import Supabase, filtro_em
 from coletar_vagas import BRT
+from coletar_vagas import normalizar
 from greenhouse_coletar import (HORARIOS_DO_DIA, classificar_local, inicio_periodo, marcar_encerradas,
                                 termos_do_titulo, texto_da_descricao)
 
 PLATAFORMA = "lever"
 EMPRESAS = {   # painel -> nome da empresa
-    "jobgether": "Jobgether (empresa parceira)", "ciandt": "CI&T", "oowlish": "Oowlish", "neon": "Neon",
-    "swile": "Swile", "bv": "Banco BV", "bluelightconsulting": "Bluelight", "jumpcloud": "JumpCloud", "kavak": "Kavak",
+    "jobgether": "Jobgether (empresa parceira)", "ciandt": "CI&T", "oowlish": "Oowlish", "coderio": "Coderio",
+    "bluelightconsulting": "Bluelight", "swile": "Swile", "neon": "Neon", "kavak": "Kavak",
+    "jumpcloud": "JumpCloud", "toptal": "Toptal",
 }
 HOSTS = ("https://api.lever.co", "https://api.eu.lever.co")
 PAUSA = 0.5
@@ -58,27 +62,22 @@ def baixar(empresa):
 
 def local_texto(j):
     c = j.get("categories") or {}
-    partes = (c.get("allLocations") or []) or [c.get("location") or ""]
-    loc = "; ".join(dict.fromkeys(p for p in partes if p))
-    if j.get("country"):
-        loc += f"; {j['country']}"
-    if j.get("workplaceType") == "remote":
+    loc = "; ".join(dict.fromkeys(p for p in (c.get("allLocations") or [c.get("location") or ""]) if p))
+    if j.get("country") == "BR" and "brazil" not in loc.lower() and "brasil" not in loc.lower():
+        loc += "; Brazil"
+    tipo = (j.get("workplaceType") or "").lower()
+    if tipo == "remote":
         loc += " (Remote)"
-    elif j.get("workplaceType") == "hybrid":
+    elif tipo == "hybrid":
         loc += " (Hybrid)"
     return loc
 
 
 def publicado(j):
     try:
-        return datetime.fromtimestamp(int(j["createdAt"]) / 1000, timezone.utc)
-    except (KeyError, ValueError, TypeError):
+        return datetime.fromtimestamp(j["createdAt"] / 1000, timezone.utc)
+    except (KeyError, TypeError, ValueError):
         return None
-
-
-def titulo_limpo(t):
-    """CI&T: "[Job - 32752] Senior Data Analyst, Brazil" -> "Senior Data Analyst, Brazil"."""
-    return re.sub(r"^\s*\[[^\]]*\]\s*-?\s*", "", (t or "").replace("\u200b", "")).strip()
 
 
 def descricao(j):
@@ -89,6 +88,13 @@ def descricao(j):
     return "\n\n".join(p.strip() for p in partes if p and p.strip())
 
 
+def titulo_base(t):
+    """Titulo comparavel entre paineis: sem '[Job-123]', sem ', Brazil', sem acento/pontuacao."""
+    t = re.sub(r"\[\s*job\s*-?\s*\d+\s*\]", " ", normalizar(t))
+    t = re.sub(r",?\s*(brazil|brasil)\s*$", "", t.strip())
+    return re.sub(r"[^a-z0-9]+", " ", t).strip()
+
+
 def para_linha(j, empresa, termos, agora_utc, ciclo):
     local = local_texto(j)
     cidade, estado, modalidade, passou = classificar_local(local, j.get("text"))
@@ -97,7 +103,7 @@ def para_linha(j, empresa, termos, agora_utc, ciclo):
         "chave_unica": f"{PLATAFORMA}:{j['id']}",
         "plataforma": PLATAFORMA,
         "id_externo": None,                      # id da Lever e texto (uuid); fica na chave
-        "titulo": titulo_limpo(j.get("text")),
+        "titulo": (j.get("text") or "").strip(),
         "empresa": EMPRESAS.get(empresa, empresa),
         "cidade": cidade,
         "estado": estado,
@@ -105,7 +111,8 @@ def para_linha(j, empresa, termos, agora_utc, ciclo):
         "modalidade": modalidade,
         "tipo_contrato": None,
         "salario_label": None,
-        "descricao": f"Local informado: {local}\nArea: {(j.get('categories') or {}).get('team') or '-'}\n\n{descricao(j)}",
+        "descricao": f"Local informado: {local}\nArea: {(j.get('categories') or {}).get('department') or '-'} / "
+                     f"{(j.get('categories') or {}).get('team') or '-'}\n\n{descricao(j)}",
         "publicado_em": pub.isoformat() if pub else None,
         "link": j.get("hostedUrl"),
         "senioridade_titulo": None,
@@ -152,7 +159,7 @@ def main():
         brutas += len(jobs)
         n = 0
         for j in jobs:
-            termos = termos_do_titulo(titulo_limpo(j.get("text")))
+            termos = termos_do_titulo(j.get("text"))
             if not termos:
                 continue
             por_termo += 1
@@ -162,6 +169,21 @@ def main():
                 n += 1
         print(f"   {emp}: {len(jobs)} abertas, {n} com os termos no periodo", flush=True)
         time.sleep(PAUSA)
+
+    # Jobgether repetindo vaga de empresa que ja temos: fica a do painel da empresa
+    vistos = {titulo_base(j.get("text")) for j, emp, _ in candidatas.values() if emp != "jobgether"}
+    try:
+        desde = (agora_utc - timedelta(days=30)).isoformat()
+        vistos |= {titulo_base(v["titulo"]) for v in banco.selecionar(
+            "garimpo_vagas", "titulo", filtros={"plataforma": "eq.lever", "publicado_em": f"gte.{desde}",
+                                                "consulta_local": "not.cs.{jobgether}"})}
+    except Exception as e:
+        print(f"Conferencia de repetidas falhou: {e}", flush=True)
+    repetidas = [k for k, (j, emp, _) in candidatas.items() if emp == "jobgether" and titulo_base(j.get("text")) in vistos]
+    for k in repetidas:
+        del candidatas[k]
+    if repetidas:
+        print(f"Jobgether: {len(repetidas)} vaga(s) repetida(s) de outro painel ignorada(s)", flush=True)
 
     fds = [k for k, (j, _, _) in candidatas.items() if publicado(j).astimezone(BRT).weekday() >= 5]
     for k in fds:
@@ -205,7 +227,7 @@ def main():
         "novas_aprovadas": len(aprovadas),
         "encerradas_detectadas": encerradas,
         "novas_chaves": [l["chave_unica"] for l in aprovadas],
-        "rastreio": {"falhas": falhas[:20], "horas_manual": op.horas},
+        "rastreio": {"falhas": falhas[:20], "horas_manual": op.horas, "jobgether_repetidas": len(repetidas)},
     }
     banco.upsert("lever_execucoes", [relatorio], conflito="ciclo")
 
