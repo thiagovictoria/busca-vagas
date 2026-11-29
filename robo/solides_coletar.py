@@ -27,7 +27,7 @@ import requests
 
 from alertas import alertar, resolver
 from banco import Supabase, filtro_em
-from coletar_vagas import BRT, CIDADES_PERMITIDAS, TERMOS, normalizar
+from coletar_vagas import BRT, CIDADES_PERMITIDAS, TERMOS, cargo_fora_do_perfil, normalizar
 
 URL = "https://mcp.solides.com.br/ats/candidate"
 CIDADES = ["Rio de Janeiro - RJ", "Curitiba - PR", "Belo Horizonte - MG"]
@@ -123,6 +123,7 @@ def para_linha(v, termos, consultas, agora_utc, ciclo):
     cidade, estado = cidade_estado(v.get("local"))
     modalidade = MODALIDADE.get(v.get("modalidade") or "", v.get("modalidade"))
     passou = modalidade == "remote" or normalizar(cidade) in CIDADES_PERMITIDAS
+    cargo = cargo_fora_do_perfil(v.get("titulo") or "")
     salario = v.get("salario")
     dia = dia_vaga(v)
     return {
@@ -142,8 +143,8 @@ def para_linha(v, termos, consultas, agora_utc, ciclo):
         "publicado_em": datetime(dia.year, dia.month, dia.day, tzinfo=BRT).isoformat() if dia else None,
         "link": v.get("link_candidatura"),
         "senioridade_titulo": v.get("senioridade"),
-        "passou_filtro": passou,
-        "motivo_descarte": None if passou else "local",
+        "passou_filtro": passou and not cargo,
+        "motivo_descarte": f"cargo: {cargo}" if cargo else (None if passou else "local"),
         "termos_busca": sorted(termos),
         "consulta_local": sorted(consultas),
         "ciclo_primeiro_visto": ciclo.isoformat(),
@@ -264,15 +265,16 @@ def main():
         "vagas_brutas": brutas,
         "vagas_unicas_no_periodo": len(vagas),
         "descartadas_fim_de_semana": len(fds),
-        "descartadas_local": sum(1 for l in novas if not l["passou_filtro"]),
+        "descartadas_local": sum(1 for l in novas if l["motivo_descarte"] == "local"),
         "aprovadas": sum(1 for v in vagas.values()
-                         if MODALIDADE.get(v.get("modalidade")) == "remote"
-                         or normalizar(cidade_estado(v.get("local"))[0]) in CIDADES_PERMITIDAS),
+                         if not cargo_fora_do_perfil(v.get("titulo") or "")
+                         and (MODALIDADE.get(v.get("modalidade")) == "remote"
+                              or normalizar(cidade_estado(v.get("local"))[0]) in CIDADES_PERMITIDAS)),
         "novas_no_ciclo": len(novas),
         "novas_aprovadas": len(aprovadas),
         "encerradas_detectadas": encerradas,
         "novas_chaves": [l["chave_unica"] for l in aprovadas],
-        "rastreio": {"falhas": falhas[:20], "carga_do_dia": op.dia},
+        "rastreio": {"descartadas_cargo": sum(1 for l in novas if (l["motivo_descarte"] or "").startswith("cargo")), "falhas": falhas[:20], "carga_do_dia": op.dia},
     }
     banco.upsert("solides_execucoes", [relatorio], conflito="ciclo")
 

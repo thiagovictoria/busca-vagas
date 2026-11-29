@@ -82,6 +82,23 @@ CONSULTAS = [
 CIDADES_PERMITIDAS = {"rio de janeiro", "curitiba", "belo horizonte"}
 TIPOS_CONTRATO = "vacancy_type_effective,vacancy_legal_entity"  # CLT + PJ
 
+# Filtro "Cargo fora do perfil": palavra inteira no TITULO (sem acento/maiuscula). Vale para todas as
+# plataformas; a vaga fica gravada como eliminada (sem IA), com o termo que a barrou.
+CARGO_FORA = ["lead", "tech lead", "qa", "arquiteto", "arquiteta", "arquiteto(a)", "architect", "java",
+              "javascript", ".net"]
+_CARGO_FORA_RE = [(t, re.compile(r"(?<![a-z0-9])" + re.escape(t) + r"(?![a-z0-9])")) for t in
+                  sorted(CARGO_FORA, key=len, reverse=True)]
+
+
+def cargo_fora_do_perfil(titulo):
+    """Devolve o termo excluido encontrado no titulo, ou None."""
+    t = normalizar(titulo)
+    for termo, rx in _CARGO_FORA_RE:
+        if rx.search(t):
+            return termo
+    return None
+
+
 SENIOR = re.compile(r"\b(senior|sr\.?|iii)\b", re.IGNORECASE)
 PLENO = re.compile(r"\b(pleno|pl\.?|ii|mid)\b", re.IGNORECASE)
 
@@ -352,7 +369,11 @@ def main():
         if publicado is not None and publicado.astimezone(BRT).weekday() >= 5:
             cont["fim_de_semana"] += 1  # publicada no sabado/domingo: descartada
             continue
-        if modalidade != "remote" and normalizar(cidade) not in CIDADES_PERMITIDAS:
+        cargo = cargo_fora_do_perfil(v.get("name") or "")
+        if cargo:
+            passou, motivo = False, f"cargo: {cargo}"
+            cont["cargo"] = cont.get("cargo", 0) + 1
+        elif modalidade != "remote" and normalizar(cidade) not in CIDADES_PERMITIDAS:
             passou, motivo = False, "local"
             cont["local"] += 1
 

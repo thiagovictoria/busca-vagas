@@ -24,7 +24,7 @@ import requests
 
 from alertas import alertar, resolver
 from banco import Supabase, filtro_em
-from coletar_vagas import BRT
+from coletar_vagas import BRT, cargo_fora_do_perfil
 from greenhouse_coletar import (HORARIOS_DO_DIA, classificar_local, inicio_periodo, marcar_encerradas,
                                 termos_do_titulo)
 
@@ -75,6 +75,7 @@ def publicado(j):
 def para_linha(j, empresa, termos, agora_utc, ciclo):
     local = local_texto(j)
     cidade, estado, modalidade, passou = classificar_local(local, j.get("title"))
+    cargo = cargo_fora_do_perfil(j.get("title") or "")
     pub = publicado(j)
     return {
         "chave_unica": f"{PLATAFORMA}:{j['id']}",
@@ -93,8 +94,8 @@ def para_linha(j, empresa, termos, agora_utc, ciclo):
         "publicado_em": pub.isoformat() if pub else None,
         "link": j.get("jobUrl"),
         "senioridade_titulo": None,
-        "passou_filtro": passou,
-        "motivo_descarte": None if passou else "local",
+        "passou_filtro": passou and not cargo,
+        "motivo_descarte": f"cargo: {cargo}" if cargo else (None if passou else "local"),
         "termos_busca": sorted(termos),
         "consulta_local": [empresa],
         "ciclo_primeiro_visto": ciclo.isoformat(),
@@ -184,12 +185,12 @@ def main():
         "vagas_com_termos": por_termo,
         "vagas_unicas_no_periodo": len(candidatas),
         "descartadas_fim_de_semana": len(fds),
-        "descartadas_local": sum(1 for l in novas if not l["passou_filtro"]),
+        "descartadas_local": sum(1 for l in novas if l["motivo_descarte"] == "local"),
         "novas_no_ciclo": len(novas),
         "novas_aprovadas": len(aprovadas),
         "encerradas_detectadas": encerradas,
         "novas_chaves": [l["chave_unica"] for l in aprovadas],
-        "rastreio": {"falhas": falhas[:20], "horas_manual": op.horas},
+        "rastreio": {"descartadas_cargo": sum(1 for l in novas if (l["motivo_descarte"] or "").startswith("cargo")), "falhas": falhas[:20], "horas_manual": op.horas},
     }
     banco.upsert("ashby_execucoes", [relatorio], conflito="ciclo")
 
