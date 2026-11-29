@@ -57,6 +57,9 @@ CIDADES = {"rio de janeiro": ("Rio de Janeiro", "RJ"), "curitiba": ("Curitiba", 
 EXTERIOR = re.compile(r"united states|\bus\b|\busa\b|canada|mexico|ireland|united kingdom|\buk\b|europe|"
                       r"india|germany|spain|portugal|argentina|colombia|chile|london|new york|san francisco")
 
+# remoto so passa se for no Brasil/America Latina/qualquer lugar, ou "Remote" sem pais
+BRASIL_OU_GLOBAL = re.compile(r"brasil|brazil|latam|latin america|america latina|south america|global|worldwide|anywhere")
+
 HORARIOS_DO_DIA = range(9, 22)
 HORAS_BUSCA, HORAS_FOLGA, HORAS_MIN, HORAS_MAX = 72, 2, 3, 72
 PAUSA = 0.5
@@ -110,7 +113,7 @@ def classificar_local(local, titulo):
     for chave, (cidade, uf) in CIDADES.items():
         if chave in junto or (uf == "RJ" and re.search(r"\brj\b", junto)):
             return cidade, uf, modalidade, True
-    if modalidade == "remote" and not EXTERIOR.search(l):
+    if modalidade == "remote" and (BRASIL_OU_GLOBAL.search(l) or not EXTERIOR.search(l) and not re.search(r"[a-z]{3,}", re.sub(r"remot\w*|remote|home ?office|\(|\)|-|,|;", "", l))):
         return None, None, "remote", True
     if l.strip(" ,") in ("brasil", "brazil", "remoto, brasil"):
         return None, None, modalidade, True
@@ -157,11 +160,11 @@ def inicio_periodo(ciclo, execucoes):
     return max(inicio, ciclo - timedelta(hours=HORAS_MAX))
 
 
-def marcar_encerradas(banco, abertas_por_empresa, agora_utc):
+def marcar_encerradas(banco, abertas_por_empresa, agora_utc, plataforma="greenhouse"):
     """Vagas Greenhouse abertas no banco que sumiram do painel da empresa (so empresas que responderam)."""
-    no_ar = {f"greenhouse:{i}" for ids in abertas_por_empresa.values() for i in ids}
+    no_ar = {f"{plataforma}:{i}" for ids in abertas_por_empresa.values() for i in ids}
     abertas = banco.selecionar("garimpo_vagas", "chave_unica,consulta_local",
-                               filtros={"plataforma": "eq.greenhouse", "encerrada_na_plataforma": "is.false"})
+                               filtros={"plataforma": f"eq.{plataforma}", "encerrada_na_plataforma": "is.false"})
     sumiram = [v["chave_unica"] for v in abertas
                if v["chave_unica"] not in no_ar and (v.get("consulta_local") or [""])[0] in abertas_por_empresa]
     for i in range(0, len(sumiram), 100):
