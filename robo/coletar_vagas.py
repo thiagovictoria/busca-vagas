@@ -70,7 +70,8 @@ TERMOS = [
     "planejamento financeiro",
     "inteligência econômica",
     "analista econômico",
-    "comercial",
+    "analista comercial",
+    "inteligência comercial",
 ]
 
 # Cidades aceitas (TODAS as plataformas usam esta lista). Para incluir outra cidade: 1 linha aqui
@@ -101,7 +102,9 @@ CARGO_FORA = ["lead", "tech lead", "qa", "arquiteto", "arquiteta", "arquiteto(a)
               "assistente", "auxiliar", "estagio", "estagiario", "estagiaria", "aprendiz",
               # financeiro operacional / contabil / fiscal
               "contas a receber", "contas a pagar", "cobranca", "faturamento", "tesouraria", "credito e cobranca",
-              "contabil", "contabilidade", "fiscal"]
+              "contabil", "contabilidade", "fiscal",
+              # comercial / gestao
+              "executivo", "executiva", "consultor", "consultora", "representante", "gerente"]
 _CARGO_FORA_RE = [(t, re.compile(r"(?<![a-z0-9])" + re.escape(t) + r"(?![a-z0-9])")) for t in
                   sorted(CARGO_FORA, key=len, reverse=True)]
 
