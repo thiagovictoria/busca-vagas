@@ -279,9 +279,14 @@ def main():
                                                          "plataforma": f"eq.{opcoes.plataforma}"},
                              ordem="publicado_em.desc")
     total_pendentes = len(vagas)
-    vagas = vagas[:opcoes.limite]
+    # Reprovadas nos filtros (local/cargo) nao gastam IA: entram TODAS primeiro, sem limite, para nunca
+    # ficarem em "Para avaliar". Depois, as aprovadas, ate o limite de quantidade e de tempo.
+    reprovadas = [v for v in vagas if not v.get("passou_filtro")]
+    aprovadas_ia = [v for v in vagas if v.get("passou_filtro")]
+    vagas = reprovadas + aprovadas_ia[:opcoes.limite]
 
-    print(f"=== MATCH COM IA ({opcoes.plataforma}) === perfil {versao} | pendentes: {total_pendentes} | nesta execucao: {len(vagas)}")
+    print(f"=== MATCH COM IA ({opcoes.plataforma}) === perfil {versao} | pendentes: {total_pendentes} | nesta execucao: "
+          f"{len(vagas)} ({len(reprovadas)} reprovadas nos filtros, sem IA)")
     if not vagas:
         print("Nenhuma vaga para avaliar.")
         return 0
