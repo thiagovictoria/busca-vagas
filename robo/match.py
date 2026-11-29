@@ -264,7 +264,7 @@ COLUNAS = ("chave_unica,plataforma,titulo,empresa,descricao,cidade,estado,modali
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--limite", type=int, default=MAX_VAGAS_POR_EXECUCAO)
-    parser.add_argument("--plataforma", default="gupy", help="avalia so as vagas desta plataforma (gupy, solides, greenhouse, ashby, lever)")
+    parser.add_argument("--plataforma", default="gupy", help="avalia so as vagas desta plataforma (gupy, solides, greenhouse, ashby, lever, indeed)")
     opcoes = parser.parse_args()
 
     perfil, numero = ler_perfil()
