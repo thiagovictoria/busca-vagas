@@ -30,7 +30,7 @@ from datetime import datetime, timedelta, timezone
 
 from alertas import alertar, resolver
 from banco import Supabase, filtro_em
-from coletar_vagas import BRT, CIDADES_ALVO, CIDADES_PERMITIDAS, TERMOS, cargo_fora_do_perfil, normalizar
+from coletar_vagas import BRT, CIDADES_ALVO, CIDADES_PERMITIDAS, TERMOS, cargo_fora_do_perfil, separar_cargo, normalizar
 from greenhouse_coletar import HORARIOS_DO_DIA, inicio_periodo, termos_do_titulo
 
 PLATAFORMA = "indeed"
@@ -200,6 +200,7 @@ def main():
 
     novas = [para_linha(v, termos_do_titulo(texto(v.get("title"))) | termos_de[k], consultas_de[k], agora_utc, ciclo)
              for k, v in no_periodo.items() if f"{PLATAFORMA}:{k}" not in ja]
+    novas, cortadas_cargo = separar_cargo(novas)   # porta 1: cargo fora do perfil nao e gravado
     if novas:
         banco.upsert("garimpo_vagas", novas)
         banco.upsert("garimpo_candidaturas", [{"chave_unica": l["chave_unica"], "status": "nova"} for l in novas],
@@ -226,7 +227,7 @@ def main():
         "novas_no_ciclo": len(novas),
         "novas_aprovadas": len(aprovadas),
         "novas_chaves": [l["chave_unica"] for l in aprovadas],
-        "rastreio": {"descartadas_cargo": sum(1 for l in novas if (l["motivo_descarte"] or "").startswith("cargo")),
+        "rastreio": {"cargo_fora_porta1": cortadas_cargo,
                      "falhas": falhas[:20], "horas_manual": op.horas, "horas_busca": horas_busca},
     }
     banco.upsert("indeed_execucoes", [relatorio], conflito="ciclo")

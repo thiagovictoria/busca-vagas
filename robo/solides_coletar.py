@@ -27,7 +27,7 @@ import requests
 
 from alertas import alertar, resolver
 from banco import Supabase, filtro_em
-from coletar_vagas import BRT, CIDADES_ALVO, CIDADES_PERMITIDAS, TERMOS, cargo_fora_do_perfil, normalizar
+from coletar_vagas import BRT, CIDADES_ALVO, CIDADES_PERMITIDAS, TERMOS, cargo_fora_do_perfil, separar_cargo, normalizar
 
 URL = "https://mcp.solides.com.br/ats/candidate"
 CIDADES = [f"{c[0]} - {c[1]}" for c in CIDADES_ALVO]
@@ -227,6 +227,7 @@ def main():
                                                           filtros={"chave_unica": filtro_em(chaves[i:i + 150])})}
     novas = [para_linha(v, termos_de[k], consultas_de[k], agora_utc, ciclo)
              for k, v in vagas.items() if f"solides:{k}" not in ja]
+    novas, cortadas_cargo = separar_cargo(novas)   # porta 1: cargo fora do perfil nao e gravado
 
     for linha in novas:   # descricao completa so para as aprovadas (a IA precisa dela)
         if linha["passou_filtro"]:
@@ -274,7 +275,7 @@ def main():
         "novas_aprovadas": len(aprovadas),
         "encerradas_detectadas": encerradas,
         "novas_chaves": [l["chave_unica"] for l in aprovadas],
-        "rastreio": {"descartadas_cargo": sum(1 for l in novas if (l["motivo_descarte"] or "").startswith("cargo")), "falhas": falhas[:20], "carga_do_dia": op.dia},
+        "rastreio": {"cargo_fora_porta1": cortadas_cargo, "falhas": falhas[:20], "carga_do_dia": op.dia},
     }
     banco.upsert("solides_execucoes", [relatorio], conflito="ciclo")
 
