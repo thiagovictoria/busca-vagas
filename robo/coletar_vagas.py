@@ -95,7 +95,12 @@ TIPOS_CONTRATO = "vacancy_type_effective,vacancy_legal_entity"  # CLT + PJ
 # Filtro "Cargo fora do perfil": palavra inteira no TITULO (sem acento/maiuscula). Vale para todas as
 # plataformas; a vaga fica gravada como eliminada (sem IA), com o termo que a barrou.
 CARGO_FORA = ["lead", "tech lead", "qa", "arquiteto", "arquiteta", "arquiteto(a)", "architect", "java",
-              "javascript", ".net", "pcd", "pcds", "pessoa com deficiencia", "pessoas com deficiencia"]
+              "javascript", ".net", "pcd", "pcds", "pessoa com deficiencia", "pessoas com deficiencia",
+              # nivel abaixo do perfil
+              "assistente", "auxiliar", "estagio", "estagiario", "estagiaria", "aprendiz",
+              # financeiro operacional / contabil / fiscal
+              "contas a receber", "contas a pagar", "cobranca", "faturamento", "tesouraria", "credito e cobranca",
+              "contabil", "contabilidade", "fiscal"]
 _CARGO_FORA_RE = [(t, re.compile(r"(?<![a-z0-9])" + re.escape(t) + r"(?![a-z0-9])")) for t in
                   sorted(CARGO_FORA, key=len, reverse=True)]
 
