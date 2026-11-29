@@ -130,7 +130,7 @@ def para_linha(j, empresa, termos, agora_utc, ciclo):
         "plataforma": "greenhouse",
         "id_externo": int(j["id"]),
         "titulo": (j.get("title") or "").strip(),
-        "empresa": j.get("company_name") or empresa,
+        "empresa": re.split(r"\s+[-|]\s+", (j.get("company_name") or empresa).strip())[0],   # "Stone - Linkedin" -> "Stone"
         "cidade": cidade,
         "estado": estado,
         "pais": "Brasil" if passou else None,
