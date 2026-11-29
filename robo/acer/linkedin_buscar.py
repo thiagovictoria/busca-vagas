@@ -45,7 +45,8 @@ BRT = timezone(timedelta(hours=-3))
 
 # Iguais ao garimpo (robo/coletar_vagas.py)
 TERMOS = ["economista", "analista de dados", "analista de BI", "business intelligence", "analista financeiro",
-          "FP&A", "planejamento financeiro", "inteligência econômica", "analista econômico", "comercial"]
+          "FP&A", "planejamento financeiro", "inteligência econômica", "analista econômico",
+          "analista comercial", "inteligência comercial"]
 CIDADES_PERMITIDAS = {"rio de janeiro", "niteroi", "curitiba", "sao jose dos pinhais", "belo horizonte", "contagem",
                       "nova lima", "montes claros"}   # igual a CIDADES_ALVO de coletar_vagas.py
 CONSULTA = " OR ".join(f'"{t}"' if " " in t else t for t in TERMOS)
