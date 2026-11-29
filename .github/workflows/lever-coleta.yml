@@ -56,6 +56,15 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: python robo/match.py --plataforma lever
 
+      - name: Telegram - avisar vagas com nota que ainda nao foram avisadas
+        if: always()
+        env:
+          SUPABASE_URL: https://mjayohnvehotudjdmbwt.supabase.co
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python robo/avisar.py --pendentes lever
+
       - name: Avisar no Telegram se a coleta Lever falhou
         if: failure() || cancelled()
         env:

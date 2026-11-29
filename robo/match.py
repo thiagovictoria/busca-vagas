@@ -44,6 +44,9 @@ BASE_URL_PADRAO = "https://generativelanguage.googleapis.com/v1beta/openai"
 SALARIO_MINIMO = 6000
 TETO_ELIMINATORIO = 40
 MAX_VAGAS_POR_EXECUCAO = 40
+# Tempo maximo dando notas numa execucao (a IA leva ~10-40 s por vaga). Passou disso, para, avisa no
+# Telegram o que ja tem nota e deixa o resto para a proxima coleta (o workflow tem limite de 20 min).
+MAX_MINUTOS_IA = float(os.environ.get("MATCH_MAX_MINUTOS", "10"))
 VERSAO_CRITERIOS = "1"  # aumente ao alterar os criterios/regras abaixo (vale so para vagas novas)
 
 CRITERIOS = {
@@ -291,7 +294,11 @@ def main():
 
     ok, falhas = 0, 0
     avaliadas = []
+    inicio_ia = time.monotonic()
     for i, v in enumerate(vagas, start=1):
+        if v.get("passou_filtro") and (time.monotonic() - inicio_ia) / 60 > MAX_MINUTOS_IA:
+            print(f"Limite de {MAX_MINUTOS_IA:g} min da IA atingido: {len(vagas) - i + 1} vaga(s) ficam para a proxima execucao.")
+            break
         try:
             if not v.get("passou_filtro"):
                 resultado, modelo = resultado_sem_ia_local(v), "regra-local"

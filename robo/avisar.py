@@ -151,7 +151,38 @@ def avisar_novas(vagas):
     print(f"Aviso no Telegram: {len(enviadas)} de {len(novas)} vagas enviadas.")
 
 
+def avisar_pendentes(plataforma, horas=48):
+    """Rede de seguranca: avisa vagas desta plataforma que ja tem nota, nao foram eliminadas, continuam
+    "nova" e nunca tiveram mensagem no Telegram (ex.: a execucao anterior parou antes do aviso)."""
+    if not configurado():
+        return
+    from datetime import timedelta, timezone
+    from banco import Supabase, filtro_em
+    banco = Supabase()
+    desde = (datetime.now(timezone.utc) - timedelta(hours=horas)).isoformat()
+    vagas = banco.selecionar("garimpo_vagas", "chave_unica,plataforma,titulo,empresa,cidade,estado,modalidade,"
+                             "tipo_contrato,link,nota_match,match_recomendacao,encerrada_na_plataforma,publicado_em",
+                             filtros={"plataforma": f"eq.{plataforma}", "match_avaliado_em": f"gte.{desde}",
+                                      "match_recomendacao": "neq.eliminado"})
+    if not vagas:
+        return
+    chaves = [v["chave_unica"] for v in vagas]
+    ja, novas = set(), set()
+    for i in range(0, len(chaves), 100):
+        lote = filtro_em(chaves[i:i + 100])
+        ja |= {x["chave_unica"] for x in banco.selecionar("telegram_mensagens", "chave_unica", filtros={"chave_unica": lote})}
+        novas |= {x["chave_unica"] for x in banco.selecionar("garimpo_candidaturas", "chave_unica",
+                                                             filtros={"chave_unica": lote, "status": "eq.nova"})}
+    faltam = [v for v in vagas if v["chave_unica"] not in ja and v["chave_unica"] in novas]
+    print(f"Pendentes de aviso ({plataforma}): {len(faltam)}")
+    if faltam:
+        avisar_novas(faltam)
+
+
 if __name__ == "__main__":
+    if "--pendentes" in sys.argv:
+        avisar_pendentes(sys.argv[sys.argv.index("--pendentes") + 1])
+        sys.exit(0)
     if "--teste" in sys.argv:
         if not configurado():
             print("Faltam os secrets TELEGRAM_TOKEN e/ou TELEGRAM_CHAT_ID.")
