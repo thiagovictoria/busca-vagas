@@ -31,7 +31,7 @@ import requests
 from alertas import alertar, resolver
 from banco import Supabase, filtro_em
 from coletar_vagas import BRT
-from coletar_vagas import cargo_fora_do_perfil, normalizar
+from coletar_vagas import cargo_fora_do_perfil, normalizar, separar_cargo
 from greenhouse_coletar import (HORARIOS_DO_DIA, classificar_local, inicio_periodo, marcar_encerradas,
                                 termos_do_titulo, texto_da_descricao)
 
@@ -223,6 +223,7 @@ def main():
                                                           filtros={"chave_unica": filtro_em(chaves[i:i + 100])})}
     novas = [para_linha(j, emp, termos, agora_utc, ciclo)
              for k, (j, emp, termos) in candidatas.items() if f"{PLATAFORMA}:{k}" not in ja]
+    novas, cortadas_cargo = separar_cargo(novas)   # porta 1: cargo fora do perfil nao e gravado
     if novas:
         banco.upsert("garimpo_vagas", novas)
         banco.upsert("garimpo_candidaturas", [{"chave_unica": l["chave_unica"], "status": "nova"} for l in novas],
@@ -254,7 +255,7 @@ def main():
         "novas_aprovadas": len(aprovadas),
         "encerradas_detectadas": encerradas,
         "novas_chaves": [l["chave_unica"] for l in aprovadas],
-        "rastreio": {"descartadas_cargo": sum(1 for l in novas if (l["motivo_descarte"] or "").startswith("cargo")), "falhas": falhas[:20], "horas_manual": op.horas, "jobgether_repetidas": len(repetidas)},
+        "rastreio": {"cargo_fora_porta1": cortadas_cargo, "falhas": falhas[:20], "horas_manual": op.horas, "jobgether_repetidas": len(repetidas)},
     }
     banco.upsert("lever_execucoes", [relatorio], conflito="ciclo")
 
