@@ -34,6 +34,7 @@ from datetime import datetime, timezone
 import requests
 
 from alertas import alertar, resolver
+from coletar_vagas import NOMES_CIDADES
 from avisar import avisar_novas
 from banco import Supabase, filtro_em
 
@@ -180,7 +181,7 @@ def resultado_sem_ia_local(v):
     local = ", ".join(x for x in (v.get("cidade"), v.get("estado")) if x) or "local nao informado"
     return {
         "nota_match": 0,
-        "motivo_match": f"Vaga fora dos locais aceitos (Rio de Janeiro, Curitiba, Belo Horizonte ou remoto): {local}.",
+        "motivo_match": f"Vaga fora dos locais aceitos ({NOMES_CIDADES} ou remoto): {local}.",
         "match_criterios": {k: 0 for k in CRITERIOS},
         "match_pontos_fortes": [],
         "match_lacunas": [],

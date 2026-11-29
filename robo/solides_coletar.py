@@ -27,10 +27,10 @@ import requests
 
 from alertas import alertar, resolver
 from banco import Supabase, filtro_em
-from coletar_vagas import BRT, CIDADES_PERMITIDAS, TERMOS, cargo_fora_do_perfil, normalizar
+from coletar_vagas import BRT, CIDADES_ALVO, CIDADES_PERMITIDAS, TERMOS, cargo_fora_do_perfil, normalizar
 
 URL = "https://mcp.solides.com.br/ats/candidate"
-CIDADES = ["Rio de Janeiro - RJ", "Curitiba - PR", "Belo Horizonte - MG"]
+CIDADES = [f"{c[0]} - {c[1]}" for c in CIDADES_ALVO]
 HORARIOS_DO_DIA = range(9, 22)
 HORA_VARREDURA = 21
 HORAS_BUSCA, HORAS_FOLGA, HORAS_MIN, HORAS_MAX = 48, 2, 3, 72

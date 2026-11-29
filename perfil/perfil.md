@@ -63,7 +63,8 @@ público (atração de investimentos, indicadores econômicos estaduais e munici
   analista econômico, inteligência econômica, analista financeiro, FP&A, planejamento financeiro
 - Senioridade aceita: júnior, pleno e sênior
 - Contrato: CLT ou PJ
-- Locais e modelo: Rio de Janeiro, Curitiba ou Belo Horizonte (presencial, híbrido ou remoto)
+- Locais e modelo: Rio de Janeiro, Niterói, Curitiba, São José dos Pinhais, Belo Horizonte, Contagem, Nova Lima
+  ou Montes Claros (presencial, híbrido ou remoto)
   ou 100% remoto de qualquer lugar
 - Salário mínimo: R$ 6.000 por mês (se a vaga informar faixa salarial cujo máximo seja menor,
   tratar como requisito eliminatório)

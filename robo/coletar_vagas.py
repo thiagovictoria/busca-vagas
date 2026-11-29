@@ -72,14 +72,24 @@ TERMOS = [
     "analista econômico",
 ]
 
-CONSULTAS = [
-    {"tag": "rio", "state": "Rio de Janeiro", "city": "Rio de Janeiro", "workplaceTypes": None},
-    {"tag": "curitiba", "state": "Paraná", "city": "Curitiba", "workplaceTypes": None},
-    {"tag": "bh", "state": "Minas Gerais", "city": "Belo Horizonte", "workplaceTypes": None},
-    {"tag": "remoto", "state": None, "city": None, "workplaceTypes": "remote"},
+# Cidades aceitas (TODAS as plataformas usam esta lista). Para incluir outra cidade: 1 linha aqui
+# + a linha "Locais e modelo" do perfil/perfil.md. (cidade, UF, estado, nome sem acento/minusculo)
+CIDADES_ALVO = [
+    ("Rio de Janeiro", "RJ", "Rio de Janeiro", "rio de janeiro"),
+    ("Niterói", "RJ", "Rio de Janeiro", "niteroi"),
+    ("Curitiba", "PR", "Paraná", "curitiba"),
+    ("São José dos Pinhais", "PR", "Paraná", "sao jose dos pinhais"),
+    ("Belo Horizonte", "MG", "Minas Gerais", "belo horizonte"),
+    ("Contagem", "MG", "Minas Gerais", "contagem"),
+    ("Nova Lima", "MG", "Minas Gerais", "nova lima"),
+    ("Montes Claros", "MG", "Minas Gerais", "montes claros"),
 ]
+CIDADES_PERMITIDAS = {c[3] for c in CIDADES_ALVO}
+NOMES_CIDADES = ", ".join(c[0] for c in CIDADES_ALVO)
 
-CIDADES_PERMITIDAS = {"rio de janeiro", "curitiba", "belo horizonte"}
+_TAG = {"rio de janeiro": "rio", "belo horizonte": "bh"}   # tags antigas mantidas (historico das vagas)
+CONSULTAS = [{"tag": _TAG.get(c[3], c[3].replace(" ", "-")), "state": c[2], "city": c[0], "workplaceTypes": None}
+             for c in CIDADES_ALVO] + [{"tag": "remoto", "state": None, "city": None, "workplaceTypes": "remote"}]
 TIPOS_CONTRATO = "vacancy_type_effective,vacancy_legal_entity"  # CLT + PJ
 
 # Filtro "Cargo fora do perfil": palavra inteira no TITULO (sem acento/maiuscula). Vale para todas as
