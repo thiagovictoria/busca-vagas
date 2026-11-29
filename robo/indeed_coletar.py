@@ -2,7 +2,7 @@
 Coleta de vagas do INDEED (Brasil) para o garimpo, com a biblioteca JobSpy (sem login).
 
 Mesmas regras das outras plataformas:
-- Busca: os 9 termos da Gupy em Rio, Curitiba, BH e Montes Claros (raio de ~40 km, que cobre Niteroi,
+- Busca: os termos da Gupy em Rio, Curitiba, BH e Montes Claros (raio de ~40 km, que cobre Niteroi,
   Sao Jose dos Pinhais, Contagem e Nova Lima) + remotas no Brasil.
 - O buscador do Indeed e solto (traz "Analista Comercial" para "analista de dados"): a vaga so entra se
   o TITULO tiver um dos termos (mesma lista da Greenhouse/Ashby/Lever).

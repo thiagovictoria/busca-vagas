@@ -70,6 +70,7 @@ TERMOS = [
     "planejamento financeiro",
     "inteligência econômica",
     "analista econômico",
+    "comercial",
 ]
 
 # Cidades aceitas (TODAS as plataformas usam esta lista). Para incluir outra cidade: 1 linha aqui
