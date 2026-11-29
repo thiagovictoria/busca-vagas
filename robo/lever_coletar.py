@@ -9,6 +9,8 @@ que publica vagas de empresas parceiras "based in Brazil".
 - O Jobgether repete vagas de empresas que ja estao na lista (ex.: CI&T): a copia do Jobgether e
   ignorada quando o mesmo titulo ja veio do painel da empresa (nesta coleta ou nos ultimos 30 dias).
 - Chave: lever:<id>. Tabelas: garimpo_vagas (plataforma='lever'), garimpo_candidaturas, lever_execucoes.
+- Local: regra geral + meio-termo (remota de outro pais passa se aceitar LATAM/anywhere/contractor-PJ e nao
+  exigir morar em outro pais). Do Jobgether so entram as copias que passam (ele publica 1 copia por pais).
 - Encerradas: vaga Lever aberta no banco que sumiu do painel da empresa (so empresas que responderam).
 
 Uso:
@@ -95,9 +97,31 @@ def titulo_base(t):
     return re.sub(r"[^a-z0-9]+", " ", t).strip()
 
 
-def para_linha(j, empresa, termos, agora_utc, ciclo):
+# Meio-termo (so Lever): remota anunciada em outro pais passa se aceitar America Latina / qualquer lugar /
+# contractor-PJ e nao exigir morar em outro pais ("based in Germany", "must reside in the US"...).
+ACEITA_DE_FORA = re.compile(r"\blatam\b|america latina|latin america|south america|anywhere|worldwide|"
+                            r"\bcontractor\b|independent contractor|\bpj\b")
+NAO_BRASIL = r"(?!brazil|brasil|latam|latin america|america latina|south america|anywhere)"
+EXIGE_RESIDENCIA = re.compile(rf"based (?:in|out of) {NAO_BRASIL}|(?:must|need to|required to) (?:reside|live|be based|be located)"
+                              rf" (?:in|within) {NAO_BRASIL}|residing in {NAO_BRASIL}|located in {NAO_BRASIL}\w+ (?:only|time ?zone)"
+                              rf"|remote (?:with)?in (?:the )?{NAO_BRASIL}|(?:eligible|authori[sz]ed) to work in (?:the )?{NAO_BRASIL}")
+
+
+def classificar_lever(j):
+    """-> (cidade, estado, modalidade, passou). Regra geral + meio-termo para remotas de outro pais."""
     local = local_texto(j)
     cidade, estado, modalidade, passou = classificar_local(local, j.get("text"))
+    if passou or modalidade != "remote":
+        return cidade, estado, modalidade, passou
+    texto = normalizar(f"{local} {j.get('text') or ''} {descricao(j)}")
+    if ACEITA_DE_FORA.search(texto) and not EXIGE_RESIDENCIA.search(texto):
+        return None, None, "remote", True
+    return cidade, estado, modalidade, False
+
+
+def para_linha(j, empresa, termos, agora_utc, ciclo):
+    local = local_texto(j)
+    cidade, estado, modalidade, passou = classificar_lever(j)
     pub = publicado(j)
     return {
         "chave_unica": f"{PLATAFORMA}:{j['id']}",
@@ -163,7 +187,7 @@ def main():
             if not termos:
                 continue
             por_termo += 1
-            if emp == "jobgether" and not classificar_local(local_texto(j), j.get("text"))[3]:
+            if emp == "jobgether" and not classificar_lever(j)[3]:
                 continue    # Jobgether publica a mesma vaga 1x por pais: so interessa a do Brasil/remoto
             pub = publicado(j)
             if pub and ini_utc <= pub < fim_utc:
