@@ -165,6 +165,18 @@ def versao_perfil(texto, numero):
 
 
 def resultado_sem_ia_local(v):
+    motivo = v.get("motivo_descarte") or ""
+    if motivo.startswith("cargo"):
+        termo = motivo.split(":", 1)[-1].strip()
+        return {
+            "nota_match": 0,
+            "motivo_match": f"Cargo fora do perfil: o titulo tem o termo excluido \"{termo}\".",
+            "match_criterios": {k: 0 for k in CRITERIOS},
+            "match_pontos_fortes": [],
+            "match_lacunas": [],
+            "match_recomendacao": "eliminado",
+            "match_eliminatorio": f"Cargo fora do perfil ({termo})",
+        }
     local = ", ".join(x for x in (v.get("cidade"), v.get("estado")) if x) or "local nao informado"
     return {
         "nota_match": 0,
