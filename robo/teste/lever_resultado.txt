@@ -1,0 +1,44 @@
+Validos: 14 de 137
+
+## jobgether (api.lever.co): total=3621 brasil=203 no_filtro=20
+   - ​ Arquiteto(a) de Soluções — Salesforce Data Cloud | Brazil; BR (Remote) | 1795741453086
+   - Data & AI Manager | Brazil; BR (Remote) | 1795687288953
+   - Data Analyst, Identification Accuracy | Brazil; BR (Remote) | 1795438302759
+   - Data Engineer | Brazil; BR (Remote) | 1795405308003
+   - Data Strategist | Brazil; BR (Remote) | 1795540022748
+   - Desenvolvedor Salesforce Sênior - Foco em Data Cloud | Brazil; BR (Remote) | 1795692511530
+   - Development of Data Quality Assurance Framework and Protocols for PACT (Individual Consultant) | Brazil; BR (Remote) | 1795588160759
+   - FBS Analytics Engineer | Brazil; BR (Remote) | 1795406452079
+   - FBS Data Governance Advisor | Brazil; BR (Remote) | 1795406536544
+   - Lead Data DevOps Engineer | Brazil; BR (Remote) | 1795752537111
+   - Lider de Inteligência Artificial | Brazil; BR (Remote) | 1795399207187
+   - Senior AI Developer | Java & Artificial Intelligence | Brazil; BR (Remote) | 1795742272105
+## ciandt (api.lever.co): total=115 brasil=92 no_filtro=19
+   - [29753] - Senior Data Visualization Engineer | Brazil; BR (Remote) | 1782224973062
+   - [Job -  30900] Master Data Developer, Brazil | Brazil; BR (Remote) | 1786990685306
+   - [Job -  31873] Data Architect (Boomi), Brazil | Brazil; BR (Remote) | 1791977178348
+   - [Job -  32666] Senior Data Developer AWS, Brasil | Brazil; BR (Remote) | 1787321097155
+   - [Job -  32752] Senior Data Analyst, Brazil | Brazil; BR (Remote) | 1795008460779
+   - [Job -  32762] Data Product Manager, Brazil | Brazil; BR (Remote) | 1795008910719
+   - [Job -32700] Senior C#/.NET Developer, Market Data Platform, Brazil | Brazil; BR (Remote) | 1794594583627
+   - [Job-31906] Senior Data Developer | Brazil; BR (Remote) | 1790371931507
+   - [Job-32192] Senior Data Engineer - Databricks | Brazil; BR (Remote) | 1791574400980
+   - [Job-32197] Tech Lead Data - Databricks | Brazil; BR (Remote) | 1791574759407
+   - [Job-32417] Senior Data Developer (Databricks/ Espanhol), Brazil | Brazil; BR (Remote) | 1792762244782
+   - [Job-32426] Data Architect  (Databricks), Brazil | Brazil; BR (Remote) | 1793299004149
+## oowlish (api.lever.co): total=9 brasil=9 no_filtro=1
+   - Senior Forward Deployed Engineer — Data Engineering & AI | São Paulo, Brazil; Recife, Pernambuco, Brazil; Buenos Aires Province; Rio de Janeiro, Rio  | 1795539790422
+## bluelightconsulting (api.lever.co): total=750 brasil=84 no_filtro=0
+## neon (api.lever.co): total=9 brasil=9 no_filtro=0
+## swile (api.lever.co): total=23 brasil=9 no_filtro=0
+## bv (api.lever.co): total=5 brasil=5 no_filtro=0
+## jumpcloud (api.lever.co): total=34 brasil=2 no_filtro=0
+## kavak (api.lever.co): total=5 brasil=1 no_filtro=0
+## tractian (api.lever.co): total=0 brasil=0 no_filtro=0
+## dlocal (api.lever.co): total=0 brasil=0 no_filtro=0
+## toptal (api.lever.co): total=23 brasil=0 no_filtro=0
+## spotify (api.lever.co): total=98 brasil=0 no_filtro=0
+## palantir (api.lever.co): total=305 brasil=0 no_filtro=0
+
+Invalidos: bancobv(404) granado(404) grupogranado(404) lev(404) neonpagamentos(404) cloudwalk(404) creditas(404) loft(404) olist(404) picpay(404) pismo(404) dock(404) zup(404) hotmart(404) contaazul(404) conta-azul(404) ebanx(404) stone(404) quintoandar(404) vtex(404) gympass(404) wellhub(404) unico(404) idwall(404) caju(404) flash(404) pipefy(404) rdstation(404) omie(404) asaas(404) iugu(404) merama(404) nuvemshop(404) tiendanube(404) mercadolibre(404) rappi(404) bitso(404) clip(404) konfio(404) ualá('ascii' codec can't encode character '\x) uala(404) addi(404) truora(404) belvo(404) ebury(404) payoneer(404) globo(404) grupoglobo(404) ambev(404) natura(404) boticario(404) grupoboticario(404) magalu(404) luizalabs(404) americanas(404) b3(404) localiza(404) movida(404) vivo(404) tim(404) claro(404) oi(404) petrobras(404) vale(404) suzano(404) gerdau(404) embraer(404) raizen(404) cosan(404) rumo(404) ultrapar(404) ultragaz(404) cielo(404) getnet(404) xp(404) xpinc(404) btg(404) btgpactual(404) itau(404) bradesco(404) santander(404) sicredi(404) sicoob(404) c6bank(404) inter(404) nubank(404) original(404) bancooriginal(404) sami(404) alice(404) qsaude(404) dasa(404) fleury(404) hapvida(404) rededor(404) amil(404) sulamerica(404) porto(404) portoseguro(404) deel(404) remote(404) crossover(404) turing(404) andela(404) bairesdev(404) bairesdev-latam(404) wizeline(404) globant(404) encora(404) endava(404) thoughtworks(404) stefanini(404) accenture(404) capgemini(404) everis(404) ntt(404) nttdata(404) zallpy(404) ilegra(404) dbserver(404) netflix(404) shopify(404) mercadopago(404)
+campos: additional, additionalPlain, applyUrl, categories, country, createdAt, description, descriptionBody, descriptionBodyPlain, descriptionPlain, hostedUrl, id, lists, opening, openingPlain, text, workplaceType
