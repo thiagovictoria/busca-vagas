@@ -33,8 +33,8 @@ NOME_REC = {"candidatar": "Candidatar", "avaliar": "Avaliar", "pular": "Pular"}
 CONTRATO = {"vacancy_type_effective": "CLT", "vacancy_legal_entity": "PJ"}
 SP = ZoneInfo("America/Sao_Paulo")
 MODALIDADE = {"remote": "Remoto", "hybrid": "Híbrido", "on-site": "Presencial"}
-NOME_PLATAFORMA = {"gupy": "Gupy", "solides": "Sólides", "greenhouse": "Greenhouse", "ashby": "Ashby", "lever": "Lever"}
-SO_DIA = {"solides"}   # plataformas que informam so o dia da publicacao (sem hora)
+NOME_PLATAFORMA = {"gupy": "Gupy", "solides": "Sólides", "greenhouse": "Greenhouse", "ashby": "Ashby", "lever": "Lever", "indeed": "Indeed"}
+SO_DIA = {"solides", "indeed"}   # plataformas que informam so o dia da publicacao (sem hora)
 
 
 def configurado():
