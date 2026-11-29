@@ -1,4 +1,4 @@
--- Lever no garimpo: tabela de execucoes (igual a ashby_execucoes) e despertador com a 5a coleta.
+-- Lever no garimpo (Jobgether, CI&T...): tabela de execucoes e despertador com a 5a coleta.
 create table if not exists public.lever_execucoes (
   ciclo                      timestamptz primary key,
   busca_inicio               timestamptz,
