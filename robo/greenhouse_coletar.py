@@ -33,7 +33,7 @@ import requests
 
 from alertas import alertar, resolver
 from banco import Supabase, filtro_em
-from coletar_vagas import BRT, TERMOS, cargo_fora_do_perfil, normalizar
+from coletar_vagas import BRT, CIDADES_ALVO, TERMOS, cargo_fora_do_perfil, normalizar
 
 EMPRESAS = [
     # bancos, pagamentos e investimentos
@@ -52,8 +52,8 @@ TERMOS_GH = sorted({normalizar(t) for t in TERMOS} | {
     "analytics", "bi analyst", "power bi", "inteligencia", "intelligence", "financial analyst",
     "financial planning", "fp&a", "financeiro", "planejamento", "planning", "pricing",
 })
-CIDADES = {"rio de janeiro": ("Rio de Janeiro", "RJ"), "curitiba": ("Curitiba", "PR"),
-           "belo horizonte": ("Belo Horizonte", "MG")}
+CIDADES = {c[3]: (c[0], c[1]) for c in CIDADES_ALVO}   # lista unica em coletar_vagas.py
+CAPITAIS = {"rio de janeiro", "curitiba", "belo horizonte"}
 EXTERIOR = re.compile(r"united states|\bus\b|\busa\b|canada|mexico|ireland|united kingdom|\buk\b|europe|"
                       r"india|germany|spain|portugal|argentina|colombia|chile|london|new york|san francisco")
 
@@ -110,9 +110,13 @@ def classificar_local(local, titulo):
     modalidade = ("remote" if re.search(r"remot|remote|home ?office", junto) else
                   "hybrid" if re.search(r"hibrid|hybrid", junto) else
                   "on-site" if re.search(r"presencial|on-site|onsite", junto) else None)
+    # cidade no LOCAL; no titulo so as capitais (ex.: "Hibrido - Rio"), para "Contagem de estoque" nao virar
+    # a cidade de Contagem. "RJ" sozinho (sem cidade) vale como Rio.
     for chave, (cidade, uf) in CIDADES.items():
-        if chave in junto or (uf == "RJ" and re.search(r"\brj\b", junto)):
+        if chave in l or (chave in CAPITAIS and chave in tt):
             return cidade, uf, modalidade, True
+    if re.search(r"\brj\b", junto):
+        return "Rio de Janeiro", "RJ", modalidade, True
     if modalidade == "remote" and (BRASIL_OU_GLOBAL.search(l) or not EXTERIOR.search(l) and not re.search(r"[a-z]{3,}", re.sub(r"remot\w*|remote|home ?office|\(|\)|-|,|;", "", l))):
         return None, None, "remote", True
     if l.strip(" ,") in ("brasil", "brazil", "remoto, brasil"):
