@@ -45,14 +45,14 @@ BRT = timezone(timedelta(hours=-3))
 
 # Iguais ao garimpo (robo/coletar_vagas.py)
 TERMOS = ["economista", "analista de dados", "analista de BI", "business intelligence", "analista financeiro",
-          "FP&A", "planejamento financeiro", "inteligência econômica", "analista econômico"]
+          "FP&A", "planejamento financeiro", "inteligência econômica", "analista econômico", "comercial"]
 CIDADES_PERMITIDAS = {"rio de janeiro", "niteroi", "curitiba", "sao jose dos pinhais", "belo horizonte", "contagem",
                       "nova lima", "montes claros"}   # igual a CIDADES_ALVO de coletar_vagas.py
 CONSULTA = " OR ".join(f'"{t}"' if " " in t else t for t in TERMOS)
 
 HORAS_MIN, HORAS_MAX, FOLGA = 3, 72, 2
 # O LinkedIn aceita poucos pedidos sem login por IP (diagnostico: ~5 buscas seguidas e depois 429).
-# Por isso: os 9 termos numa busca so (com OR), 2 buscas por hora e ritmo de pessoa.
+# Por isso: os termos numa busca so (com OR), 2 buscas por hora e ritmo de pessoa.
 BUSCAS = [("brasil", "Brazil", False), ("remoto", "Brazil", True)]
 MAX_PAGINAS = 30                # 10 vagas por pagina
 LIMITE_BUSCA_S = 90             # um pedido sem resposta e abortado
@@ -218,7 +218,7 @@ def termos_no_titulo(titulo):
 
 
 def buscar(horas):
-    """2 buscas (Brasil e remotas), cada uma com os 9 termos juntos, ate a ultima pagina do periodo."""
+    """2 buscas (Brasil e remotas), cada uma com todos os termos juntos, ate a ultima pagina do periodo."""
     li = LinkedInGarimpo()
     vagas, falhas, paginas = {}, [], 0
     for tag, local, remoto in BUSCAS:

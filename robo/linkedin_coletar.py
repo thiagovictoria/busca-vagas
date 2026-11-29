@@ -2,7 +2,7 @@
 Coleta LinkedIn com JobSpy (sem login) - roda no GitHub junto com a coleta da Gupy.
 
 Mesma logica do garimpo (robo/coletar_vagas.py):
-- Termos e locais iguais (9 termos x Rio / Curitiba / BH / remoto no Brasil).
+- Termos e locais iguais (termos x Rio / Curitiba / BH / remoto no Brasil).
 - Seg-sex, 09h-21h, de hora em hora (despertador do Supabase).
 - Periodo: desde a ultima coleta do LinkedIn que deu certo, com 2 h de folga (minimo 3 h, maximo 72 h).
   O garimpo busca sempre 48 h; no LinkedIn isso faria ~150 consultas por hora e o LinkedIn bloqueia (429).

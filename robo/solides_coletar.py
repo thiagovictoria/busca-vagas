@@ -2,7 +2,7 @@
 Coleta de vagas da SOLIDES para o garimpo (mesmas regras da coleta Gupy).
 
 Fonte: MCP publico e oficial da Solides (https://mcp.solides.com.br/ats/candidate), sem login.
-- Mesmos 9 termos da Gupy. Por termo: 1 busca nas 3 cidades (Rio, Curitiba, BH) + 1 busca so remotas.
+- Mesmos termos da Gupy. Por termo: 1 busca nas 3 cidades (Rio, Curitiba, BH) + 1 busca so remotas.
 - Periodo: desde a ultima coleta Solides com sucesso - 2 h (min. 3 h, max. 72 h); sem sucesso
   anterior, 48 h. A Solides informa so o DIA da publicacao: entra a vaga cujo dia esta no periodo.
 - Vagas publicadas no sabado/domingo sao descartadas. Seg-sex, 09h-21h (o despertador do Supabase dispara).

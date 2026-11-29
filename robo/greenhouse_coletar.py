@@ -4,7 +4,7 @@ Coleta de vagas da GREENHOUSE para o garimpo (mesmas regras da coleta Gupy/Solid
 Fonte: Job Board API publica da Greenhouse (boards-api.greenhouse.io), sem login e sem bloqueio.
 A Greenhouse nao tem busca geral: cada empresa tem o seu painel (EMPRESAS abaixo).
 - Por empresa: 1 pedido com todas as vagas abertas (com descricao).
-- Termos: os 9 termos da Gupy + equivalentes em ingles, procurados no TITULO da vaga.
+- Termos: os termos da Gupy + equivalentes em ingles, procurados no TITULO da vaga.
 - Periodo: pela data de PUBLICACAO (first_published), desde a ultima coleta Greenhouse com sucesso
   - 2 h (min. 3 h, max. 72 h); sem sucesso anterior, 72 h. Publicadas sab/dom: descartadas.
   Seg-sex, 09h-21h (o despertador do Supabase dispara).
