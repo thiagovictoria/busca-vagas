@@ -163,6 +163,8 @@ def main():
             if not termos:
                 continue
             por_termo += 1
+            if emp == "jobgether" and not classificar_local(local_texto(j), j.get("text"))[3]:
+                continue    # Jobgether publica a mesma vaga 1x por pais: so interessa a do Brasil/remoto
             pub = publicado(j)
             if pub and ini_utc <= pub < fim_utc:
                 candidatas.setdefault(j["id"], (j, emp, termos))
