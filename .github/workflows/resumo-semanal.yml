@@ -1,0 +1,44 @@
+name: E-mail · Resumo semanal
+
+# Toda segunda de manha (~07:47 de Brasilia) manda por e-mail o resumo da semana anterior.
+# So le o banco. O e-mail sai pelo Resend (secrets RESEND_API_KEY e RESUMO_EMAIL).
+# Rodar a mao: Actions > "E-mail · Resumo semanal" > Run workflow (marque "so_previa" para nao enviar).
+on:
+  schedule:
+    - cron: "47 10 * * 1"   # 10:47 UTC = 07:47 em Brasilia, toda segunda
+  workflow_dispatch:
+    inputs:
+      so_previa:
+        description: 'So montar a previa (nao envia o e-mail)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  resumo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SUPABASE_URL: https://mjayohnvehotudjdmbwt.supabase.co
+      SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+      RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+      RESUMO_EMAIL: ${{ secrets.RESUMO_EMAIL }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Montar e enviar o resumo
+        working-directory: robo
+        run: python resumo_semanal.py ${{ inputs.so_previa && '--previa' || '' }}
+      - name: Guardar a previa do e-mail
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: resumo-semanal
+          path: saida/resumo_semanal.html
+          if-no-files-found: ignore
+          retention-days: 14
