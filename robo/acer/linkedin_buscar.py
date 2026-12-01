@@ -324,10 +324,9 @@ def main():
     horas = horas_busca(agora)
     log(f"buscando vagas das ultimas {horas} h (2 buscas com os {len(TERMOS)} termos juntos, sem login)")
     vagas, falhas, paginas = buscar(horas)
+    # publicadas no sabado/domingo entram (so contadas)
     fds = [k for k, v in vagas.items() if v["publicado_dia"] and date.fromisoformat(v["publicado_dia"]).weekday() >= 5]
-    for k in fds:
-        del vagas[k]
-    log(f"{len(vagas)} vagas unicas em {paginas} paginas | {len(fds)} de fim de semana descartadas")
+    log(f"{len(vagas)} vagas unicas em {paginas} paginas | {len(fds)} publicadas no fim de semana (entram)")
     for f in falhas[:3]:
         log(f"   falha: {f[:160]}")
     por_termo = {t: sum(t in v["termos_busca"] for v in vagas.values()) for t in TERMOS}

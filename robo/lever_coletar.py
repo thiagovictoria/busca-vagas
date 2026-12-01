@@ -212,9 +212,8 @@ def main():
     if repetidas:
         print(f"Jobgether: {len(repetidas)} vaga(s) repetida(s) de outro painel ignorada(s)", flush=True)
 
+    # publicadas no sabado/domingo ENTRAM (a coleta de segunda olha o fim de semana); so contadas no rastreio
     fds = [k for k, (j, _, _) in candidatas.items() if publicado(j).astimezone(BRT).weekday() >= 5]
-    for k in fds:
-        del candidatas[k]
 
     chaves = [f"{PLATAFORMA}:{k}" for k in candidatas]
     ja = set()
@@ -249,13 +248,13 @@ def main():
         "vagas_abertas": brutas,
         "vagas_com_termos": por_termo,
         "vagas_unicas_no_periodo": len(candidatas),
-        "descartadas_fim_de_semana": len(fds),
+        "descartadas_fim_de_semana": 0,
         "descartadas_local": porta1["local"],
         "novas_no_ciclo": len(novas),
         "novas_aprovadas": len(aprovadas),
         "encerradas_detectadas": encerradas,
         "novas_chaves": [l["chave_unica"] for l in aprovadas],
-        "rastreio": {"porta1_nao_gravadas": porta1, "falhas": falhas[:20], "horas_manual": op.horas, "jobgether_repetidas": len(repetidas)},
+        "rastreio": {"porta1_nao_gravadas": porta1, "publicadas_fim_de_semana": len(fds), "falhas": falhas[:20], "horas_manual": op.horas, "jobgether_repetidas": len(repetidas)},
     }
     banco.upsert("lever_execucoes", [relatorio], conflito="ciclo")
 

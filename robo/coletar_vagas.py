@@ -416,8 +416,7 @@ def main():
             cont["posterior"] += 1  # publicada depois da hora cheia: fica para o proximo ciclo
             continue
         if publicado is not None and publicado.astimezone(BRT).weekday() >= 5:
-            cont["fim_de_semana"] += 1  # publicada no sabado/domingo: descartada
-            continue
+            cont["fim_de_semana"] += 1  # publicada no sabado/domingo: ENTRA (so contada no rastreio)
         cargo = cargo_fora_do_perfil(v.get("name") or "")
         local_fora = modalidade != "remote" and normalizar(cidade) not in CIDADES_PERMITIDAS
         if (cargo or local_fora) and chave not in banco_vagas:
@@ -572,8 +571,8 @@ def main():
         "erros": cliente.erros,
         "consultas_falhas": cliente.consultas_falhas,
         "vagas_brutas": total_bruto,
-        "vagas_unicas_no_periodo": len(vagas_por_id) - cont["posterior"] - cont["fim_de_semana"],
-        "descartadas_fim_de_semana": cont["fim_de_semana"],
+        "vagas_unicas_no_periodo": len(vagas_por_id) - cont["posterior"],
+        "descartadas_fim_de_semana": 0,
         "adiadas_para_proximo_ciclo": cont["posterior"],
         "ignoradas_fora_do_periodo": ignoradas_periodo,
         "descartadas_local": cont["local"],
@@ -591,6 +590,7 @@ def main():
         "ciclos_do_dia": ciclos_do_dia,
     }
     rastreio["porta1_nao_gravadas"] = resumo_porta1(cortadas_porta1)
+    rastreio["publicadas_fim_de_semana"] = cont["fim_de_semana"]
     registro_execucao = {
         "ciclo_utc": ciclo.isoformat(),
         "busca_inicio_utc": inicio_busca.isoformat(),
