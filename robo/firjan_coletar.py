@@ -1,8 +1,8 @@
 """Coleta oportunidades publicas da Firjan/i-Hunter para o Garimpo.
 
-A listagem e as paginas de detalhe sao HTML publico. A pagina nao informa data
-de publicacao; por isso publicado_em fica nulo e o painel usa primeiro_visto_em.
-O prazo final de inscricao e armazenado separadamente em prazo_inscricao.
+A listagem e as paginas de detalhe sao HTML publico. A pagina nao tem data de
+publicacao: usamos o inicio do "Periodo de inscricao" (so o dia) como publicado_em e o fim como
+prazo_inscricao. Sem periodo, publicado_em fica nulo e o painel usa primeiro_visto_em.
 """
 
 import argparse
@@ -71,7 +71,10 @@ def detalhe(sessao, codigo, card):
     empresa = empresa_el.get_text(" ", strip=True) if empresa_el else None
     if not empresa:
         cabecalho = soup.select_one(".panel-footering")
-        empresa = cabecalho.get_text(" ", strip=True).split(",")[0] if cabecalho else "Firjan"
+        empresa = cabecalho.get_text(" ", strip=True).split(",")[0] if cabecalho else ""
+    # o site traz a unidade (SESI SEDE, SENAI...): manter "Firjan" no nome, como as outras empresas
+    if "firjan" not in normalizar(empresa):
+        empresa = f"Firjan · {empresa}" if empresa else "Firjan"
 
     local_el = card.select_one("localidade") or soup.select_one("localidade")
     local = (local_el.get("data-local") or local_el.get_text(" ", strip=True)) if local_el else ""
@@ -80,24 +83,40 @@ def detalhe(sessao, codigo, card):
     observacoes = soup.select_one("#OBS_CANDIDATO")
     observacoes = observacoes.get_text(" ", strip=True) if observacoes else ""
 
+    # cada bloco com o rotulo do site ("Formacao Academica", "Carga Horaria: 40"...), para a IA e o painel
     partes = []
     for el in soup.select(".mainVagas .descricao"):
-        rotulo = el.get("id") or ""
+        ident = el.get("id") or ""
         conteudo = el.get_text("\n", strip=True)
-        if rotulo not in {"NOME_ANUNCIO", "ARQUIVOS_DOWNLOAD"} and conteudo:
+        if ident in {"NOME_ANUNCIO", "ARQUIVOS_DOWNLOAD"} or not conteudo:
+            continue
+        lab = soup.select_one(f'label[for="{ident}"]') if ident else None
+        rotulo = lab.get_text(" ", strip=True) if lab else ""
+        if rotulo:
+            partes.append(f"{rotulo}: {conteudo}" if "\n" not in conteudo and len(conteudo) <= 80
+                          else f"{rotulo}:\n{conteudo}")
+        else:
             partes.append(conteudo)
     descricao = "\n\n".join(dict.fromkeys(partes))
     if not descricao:
         descricao = _texto(card.select_one("summary")) or ""
 
-    datas = re.findall(r"\b(\d{2}/\d{2}/\d{4})\b", observacoes)
-    prazo = None
-    for valor in reversed(datas):
+    def iso(valor):
         try:
-            prazo = date.fromisoformat(datetime.strptime(valor, "%d/%m/%Y").strftime("%Y-%m-%d")).isoformat()
-            break
+            return datetime.strptime(valor, "%d/%m/%Y").date().isoformat()
         except ValueError:
-            continue
+            return None
+
+    # "Periodo de inscricao 25/11/2026 ao dia 03/12/2026": inicio = data de publicacao, fim = prazo
+    publicado = prazo = None
+    periodo = re.search(r"inscri\w*\D{0,15}(\d{2}/\d{2}/\d{4})\D{1,20}(\d{2}/\d{2}/\d{4})", normalizar(observacoes))
+    if periodo:
+        publicado, prazo = iso(periodo.group(1)), iso(periodo.group(2))
+    if not prazo:
+        for valor in reversed(re.findall(r"\b(\d{2}/\d{2}/\d{4})\b", observacoes)):
+            prazo = iso(valor)
+            if prazo:
+                break
 
     # modalidade pela descricao: so usada quando o local e o titulo nao dizem nada (ver para_linha).
     # Hibrido antes de remoto: "hibrido, remoto as sextas" e hibrido.
@@ -109,7 +128,7 @@ def detalhe(sessao, codigo, card):
 
     return {"codigo": codigo, "titulo": titulo, "empresa": empresa, "local": local,
             "contrato": contrato, "descricao": descricao, "modalidade": modalidade,
-            "prazo_inscricao": prazo, "link": url}
+            "prazo_inscricao": prazo, "publicado_dia": publicado, "link": url}
 
 
 def _texto(el):
@@ -130,7 +149,9 @@ def para_linha(v, termos, agora, ciclo):
         "titulo": v["titulo"], "empresa": v["empresa"],
         "cidade": cidade, "estado": estado, "pais": "Brasil",
         "modalidade": modalidade, "tipo_contrato": v["contrato"],
-        "descricao": v["descricao"], "publicado_em": None,
+        "descricao": v["descricao"],
+        # so o dia (inicio das inscricoes), gravado 00:00 UTC como o Indeed; o painel trata como dia local
+        "publicado_em": f"{v['publicado_dia']}T00:00:00+00:00" if v.get("publicado_dia") else None,
         "prazo_inscricao": v["prazo_inscricao"], "link": v["link"],
         "passou_filtro": passou and not cargo,
         "motivo_descarte": f"cargo: {cargo}" if cargo else (None if passou else "local"),
@@ -214,7 +235,7 @@ def main():
         print("\nPASSARIAM:")
         for v in novas:
             print(f"  - {v['titulo']} | {v['empresa']} | {v['cidade'] or '-'} | {v['modalidade'] or '-'} | "
-                  f"{v['tipo_contrato'] or '-'} | prazo {v['prazo_inscricao'] or '-'} | termos {', '.join(v['termos_busca'])}")
+                  f"{v['tipo_contrato'] or '-'} | publicada {(v['publicado_em'] or '-')[:10]} | prazo {v['prazo_inscricao'] or '-'} | termos {', '.join(v['termos_busca'])}")
         print("\nCORTADAS NA PORTA 1 (exemplos):")
         for ex in porta1.get("exemplos", []):
             print("  -", ex)
@@ -250,7 +271,8 @@ def main():
         "descartadas_local": porta1["local"], "novas_no_ciclo": len(novas),
         "novas_aprovadas": sum(1 for v in novas if v["passou_filtro"]),
         "encerradas_detectadas": encerradas, "novas_chaves": [v["chave_unica"] for v in novas if v["passou_filtro"]],
-        "rastreio": {"porta1_nao_gravadas": porta1, "publicado_em_indisponivel": len(candidatas),
+        "rastreio": {"porta1_nao_gravadas": porta1,
+                     "publicado_em_indisponivel": sum(1 for v in candidatas.values() if not v.get("publicado_dia")),
                      "ja_gravadas": len(existentes), "detalhes_falhos": detalhes_falhos[:20], "erros": erros[:20]},
     }
     banco.upsert("firjan_execucoes", [relatorio], conflito="ciclo")
