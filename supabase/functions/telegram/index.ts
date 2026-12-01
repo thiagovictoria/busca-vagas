@@ -93,7 +93,8 @@ async function vigia() {
                                        ["greenhouse_execucoes", "greenhouse_sem_execucao", "Greenhouse"],
                                        ["ashby_execucoes", "ashby_sem_execucao", "Ashby"],
                                        ["lever_execucoes", "lever_sem_execucao", "Lever"],
-                                       ["indeed_execucoes", "indeed_sem_execucao", "Indeed"]]) {
+                                       ["indeed_execucoes", "indeed_sem_execucao", "Indeed"],
+                                       ["firjan_execucoes", "firjan_sem_execucao", "Firjan"]]) {
     const ult = await um(`${tabela}?select=executado_em,sucesso&order=executado_em.desc&limit=1`);
     const idade = ult ? (Date.now() - new Date(ult.executado_em).getTime()) / 60e3 : Infinity;
     if (idade > 75) {

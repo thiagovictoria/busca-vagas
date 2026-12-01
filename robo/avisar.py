@@ -33,10 +33,11 @@ ELIMINADAS_DESDE = "2026-12-01T15:45:00+00:00"
 MAX_POR_COLETA = 25   # acima disso, manda as 25 melhores e um aviso com o restante
 ICONE = {"candidatar": "🟢", "avaliar": "🟡", "pular": "🔵", "eliminado": "🔴"}
 NOME_REC = {"candidatar": "Candidatar", "avaliar": "Avaliar", "pular": "Pular", "eliminado": "Eliminada"}
-CONTRATO = {"vacancy_type_effective": "CLT", "vacancy_legal_entity": "PJ"}
+CONTRATO = {"vacancy_type_effective": "CLT", "vacancy_legal_entity": "PJ",
+            "Prazo indeterminado": "Prazo indeterminado", "Prazo determinado": "Prazo determinado"}
 SP = ZoneInfo("America/Sao_Paulo")
 MODALIDADE = {"remote": "Remoto", "hybrid": "Híbrido", "on-site": "Presencial"}
-NOME_PLATAFORMA = {"gupy": "Gupy", "solides": "Sólides", "greenhouse": "Greenhouse", "ashby": "Ashby", "lever": "Lever", "indeed": "Indeed"}
+NOME_PLATAFORMA = {"gupy": "Gupy", "solides": "Sólides", "greenhouse": "Greenhouse", "ashby": "Ashby", "lever": "Lever", "indeed": "Indeed", "firjan": "Firjan"}
 SO_DIA = {"solides", "indeed"}   # plataformas que informam so o dia da publicacao (sem hora)
 
 
@@ -67,12 +68,16 @@ def local(v):
 
 
 def quando(v):
+    publicado = bool(v.get("publicado_em"))
+    valor = v.get("publicado_em") or v.get("primeiro_visto_em")
     try:
-        d = datetime.fromisoformat(str(v.get("publicado_em")).replace("Z", "+00:00")).astimezone(SP)
+        d = datetime.fromisoformat(str(valor).replace("Z", "+00:00")).astimezone(SP)
     except Exception:
         return ""
     hoje = datetime.now(SP).date()
     dia = "hoje" if d.date() == hoje else ("ontem" if (hoje - d.date()).days == 1 else d.strftime("%d/%m"))
+    if not publicado:
+        return f"Encontrada {dia}, {d:%H:%M}"
     if v.get("plataforma") in SO_DIA:
         return f"Publicada {dia}"
     return f"Publicada {dia}, {d:%H:%M}"
@@ -170,7 +175,7 @@ def avisar_pendentes(plataforma, horas=48):
     desde = (datetime.now(timezone.utc) - timedelta(hours=horas)).isoformat()
     vagas = banco.selecionar("garimpo_vagas", "chave_unica,plataforma,titulo,empresa,cidade,estado,modalidade,"
                              "tipo_contrato,link,nota_match,match_recomendacao,match_eliminatorio,motivo_match,"
-                             "encerrada_na_plataforma,publicado_em,match_avaliado_em",
+                             "encerrada_na_plataforma,publicado_em,primeiro_visto_em,match_avaliado_em",
                              filtros={"plataforma": f"eq.{plataforma}", "match_avaliado_em": f"gte.{desde}"})
     limite = datetime.fromisoformat(ELIMINADAS_DESDE)
     vagas = [v for v in vagas if v.get("match_recomendacao") != "eliminado"
