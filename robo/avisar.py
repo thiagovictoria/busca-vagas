@@ -2,8 +2,9 @@
 Aviso no Telegram quando aparecem vagas novas.
 
 Chamado pelo match.py ao final de cada execucao, com as vagas que acabaram de ser avaliadas.
-Avisa todas as vagas avaliadas (candidatar, avaliar e pular), menos as eliminadas,
-as encerradas na plataforma e as que voce ja descartou no painel.
+Avisa todas as vagas avaliadas (candidatar, avaliar, pular e eliminado), menos as encerradas
+na plataforma e as que voce ja descartou no painel. As eliminadas vem depois das outras e trazem
+o motivo dado pela IA (requisito obrigatorio que voce nao tem ou salario abaixo do minimo).
 Manda UMA MENSAGEM POR VAGA (maior nota primeiro), com botoes "Ver na <plataforma>", "✅ Inscrito"
 e "🗑 Descartar". Os botoes sao tratados pela funcao "telegram" do Supabase (supabase/functions/telegram):
 Inscrito marca a vaga como "Em analise", Descartar manda para "Descartadas", e a mensagem some.
@@ -26,10 +27,10 @@ from zoneinfo import ZoneInfo
 import requests
 
 PAINEL = "https://thiagovictoria.github.io/garimpo/"
-NAO_AVISAR = ("eliminado",)
+NAO_AVISAR = ()   # todas as recomendacoes sao avisadas (eliminadas com o motivo)
 MAX_POR_COLETA = 25   # acima disso, manda as 25 melhores e um aviso com o restante
-ICONE = {"candidatar": "🟢", "avaliar": "🟡", "pular": "🔵"}
-NOME_REC = {"candidatar": "Candidatar", "avaliar": "Avaliar", "pular": "Pular"}
+ICONE = {"candidatar": "🟢", "avaliar": "🟡", "pular": "🔵", "eliminado": "🔴"}
+NOME_REC = {"candidatar": "Candidatar", "avaliar": "Avaliar", "pular": "Pular", "eliminado": "Eliminada"}
 CONTRATO = {"vacancy_type_effective": "CLT", "vacancy_legal_entity": "PJ"}
 SP = ZoneInfo("America/Sao_Paulo")
 MODALIDADE = {"remote": "Remoto", "hybrid": "Híbrido", "on-site": "Presencial"}
@@ -84,6 +85,10 @@ def montar(v):
     fonte = NOME_PLATAFORMA.get(v.get("plataforma") or "gupy", "")
     linhas = [f'{ICONE.get(rec, "•")} <b>{NOME_REC.get(rec, rec or "")} · {v.get("nota_match", "")}</b> · {fonte}',
               f'<b>{e(v.get("titulo"))}</b>', detalhes]
+    if rec == "eliminado":
+        motivo = v.get("match_eliminatorio") or v.get("motivo_match")
+        if motivo:
+            linhas.append(f"<b>Motivo:</b> {e(motivo)[:300]}")
     if quando(v):
         linhas.append(f"<i>{quando(v)}</i>")
     chave = v.get("chave_unica") or "teste"
@@ -132,7 +137,8 @@ def avisar_novas(vagas):
     if not novas:
         print("Aviso no Telegram: nenhuma vaga nova para avisar.")
         return
-    novas.sort(key=lambda v: -(v.get("nota_match") or 0))
+    # as boas primeiro (maior nota antes); as eliminadas no fim
+    novas.sort(key=lambda v: (v.get("match_recomendacao") == "eliminado", -(v.get("nota_match") or 0)))
     enviadas = {}
     for v in novas[:MAX_POR_COLETA]:
         try:
@@ -152,7 +158,7 @@ def avisar_novas(vagas):
 
 
 def avisar_pendentes(plataforma, horas=48):
-    """Rede de seguranca: avisa vagas desta plataforma que ja tem nota, nao foram eliminadas, continuam
+    """Rede de seguranca: avisa vagas desta plataforma que ja tem nota (inclusive eliminadas), continuam
     "nova" e nunca tiveram mensagem no Telegram (ex.: a execucao anterior parou antes do aviso)."""
     if not configurado():
         return
@@ -161,9 +167,9 @@ def avisar_pendentes(plataforma, horas=48):
     banco = Supabase()
     desde = (datetime.now(timezone.utc) - timedelta(hours=horas)).isoformat()
     vagas = banco.selecionar("garimpo_vagas", "chave_unica,plataforma,titulo,empresa,cidade,estado,modalidade,"
-                             "tipo_contrato,link,nota_match,match_recomendacao,encerrada_na_plataforma,publicado_em",
-                             filtros={"plataforma": f"eq.{plataforma}", "match_avaliado_em": f"gte.{desde}",
-                                      "match_recomendacao": "neq.eliminado"})
+                             "tipo_contrato,link,nota_match,match_recomendacao,match_eliminatorio,motivo_match,"
+                             "encerrada_na_plataforma,publicado_em",
+                             filtros={"plataforma": f"eq.{plataforma}", "match_avaliado_em": f"gte.{desde}"})
     if not vagas:
         return
     chaves = [v["chave_unica"] for v in vagas]
@@ -197,7 +203,11 @@ if __name__ == "__main__":
                     "link": PAINEL, "nota_match": 68, "match_recomendacao": "avaliar", "publicado_em": agora},
                    {"titulo": "Analista de Pricing Pl (exemplo)", "empresa": "Mais Uma", "cidade": "Rio de Janeiro",
                     "modalidade": "hybrid", "link": PAINEL, "nota_match": 41, "match_recomendacao": "pular",
-                    "publicado_em": agora}]
+                    "publicado_em": agora},
+                   {"titulo": "Analista Financeiro (exemplo)", "empresa": "Empresa Exemplo", "cidade": "Florianópolis",
+                    "modalidade": "remote", "plataforma": "indeed", "link": PAINEL, "nota_match": 15,
+                    "match_recomendacao": "eliminado", "publicado_em": agora,
+                    "match_eliminatorio": "exige atuação híbrida presencial em Florianópolis/SC"}]
         enviar("✅ Teste do Garimpo: toque em \"✅ Inscrito\" ou \"🗑 Descartar\" numa das vagas de exemplo; ela deve sumir.")
         for v in exemplo:
             time.sleep(1.1)
