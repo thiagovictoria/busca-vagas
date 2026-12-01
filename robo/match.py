@@ -261,13 +261,14 @@ def calcular(resposta, vaga):
 # PROGRAMA PRINCIPAL
 # ==========================================
 COLUNAS = ("chave_unica,plataforma,titulo,empresa,descricao,cidade,estado,modalidade,tipo_contrato,"
-           "salario_label,salario_min,salario_max,senioridade_titulo,passou_filtro,link,encerrada_na_plataforma,publicado_em")
+           "salario_label,salario_min,salario_max,senioridade_titulo,passou_filtro,link,encerrada_na_plataforma,"
+           "publicado_em,primeiro_visto_em")
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--limite", type=int, default=MAX_VAGAS_POR_EXECUCAO)
-    parser.add_argument("--plataforma", default="gupy", help="avalia so as vagas desta plataforma (gupy, solides, greenhouse, ashby, lever, indeed)")
+    parser.add_argument("--plataforma", default="gupy", help="avalia so as vagas desta plataforma (gupy, solides, greenhouse, ashby, lever, indeed, firjan)")
     opcoes = parser.parse_args()
 
     perfil, numero = ler_perfil()

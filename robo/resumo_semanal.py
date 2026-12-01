@@ -37,7 +37,7 @@ DIAS_PARADA = 21
 REMETENTE = "garimpo <onboarding@resend.dev>"   # sem dominio proprio, o Resend so entrega para o e-mail da conta
 
 NOME_PLATAFORMA = {"gupy": "Gupy", "solides": "Sólides", "greenhouse": "Greenhouse",
-                   "ashby": "Ashby", "lever": "Lever", "indeed": "Indeed", "linkedin": "LinkedIn"}
+                   "ashby": "Ashby", "lever": "Lever", "indeed": "Indeed", "firjan": "Firjan", "linkedin": "LinkedIn"}
 REC = {"candidatar": "Candidatar", "avaliar": "Avaliar", "pular": "Pular", "eliminado": "Eliminada", None: "Aguardando IA"}
 STATUS = {"case": "teste / case", "entrevista": "entrevista", "proposta": "proposta", "contratado": "contratado",
           "reprovado": "não avançou", "sem_retorno": "sem retorno"}
