@@ -38,16 +38,26 @@ REMETENTE = "garimpo <onboarding@resend.dev>"   # sem dominio proprio, o Resend 
 
 NOME_PLATAFORMA = {"gupy": "Gupy", "solides": "Sólides", "greenhouse": "Greenhouse",
                    "ashby": "Ashby", "lever": "Lever", "indeed": "Indeed", "linkedin": "LinkedIn"}
-REC = {"candidatar": ("Candidatar", "#1f8a68"), "avaliar": ("Avaliar", "#a8770c"),
-       "pular": ("Pular", "#3a72c0"), "eliminado": ("Eliminada", "#dc5f4c"), None: ("Aguardando IA", "#8250DF")}
+REC = {"candidatar": "Candidatar", "avaliar": "Avaliar", "pular": "Pular", "eliminado": "Eliminada", None: "Aguardando IA"}
 STATUS = {"case": "teste / case", "entrevista": "entrevista", "proposta": "proposta", "contratado": "contratado",
           "reprovado": "não avançou", "sem_retorno": "sem retorno"}
 AVANCOU = ("case", "entrevista", "proposta", "contratado")
 INSCRITA = ("inscrita", "em_analise", "case", "entrevista", "proposta", "contratado", "reprovado", "sem_retorno")
 
-# cores do garimpo (versao clara, que funciona em qualquer leitor de e-mail)
-COR = {"fundo": "#f5f1e8", "card": "#fffdf8", "linha": "#e3dccd", "tinta": "#17231e", "suave": "#5b665f",
-       "fraco": "#8c938c", "verde": "#1f5c4c", "verde_claro": "#e2efe9", "ouro": "#8a6410", "ouro_claro": "#fbf0d6"}
+# cores do design system do garimpo (as mesmas variaveis do painel, nos temas claro e escuro)
+TEMAS = {
+    "claro": {"fundo": "#f5f1e8", "mata": "#0f2e26", "card": "#fffdf8", "linha": "#e3dccd", "tinta": "#17231e",
+              "suave": "#5b665f", "fraco": "#8c938c", "verde": "#1f5c4c", "barra": "#2f6b5a", "botao": "#1f5c4c",
+              "botao_tinta": "#ffffff", "ouro": "#8a6410", "alerta": "#b8321f", "topo_texto": "#a9bdb4",
+              "rec": {"candidatar": "#0b8a6a", "avaliar": "#d99a0b", "pular": "#2a78d6", "eliminado": "#d9483b", None: "#8250DF"}},
+    "escuro": {"fundo": "#0c1411", "mata": "#0f2e26", "card": "#131d19", "linha": "#24332d", "tinta": "#ece7dc",
+               "suave": "#a3aca5", "fraco": "#6e7a73", "verde": "#7fd0b8", "barra": "#5fae96", "botao": "#5bb79d",
+               "botao_tinta": "#0c1411", "ouro": "#f0c25a", "alerta": "#ff8f7d", "topo_texto": "#a9bdb4",
+               "rec": {"candidatar": "#1a9a77", "avaliar": "#c98500", "pular": "#3987e5", "eliminado": "#e0604c", None: "#A78BFA"}},
+}
+TEMA = os.environ.get("RESUMO_TEMA", "claro")
+# marca (o simbolo faz o papel do "g"), publicada junto com o painel
+MARCA = os.environ.get("RESUMO_MARCA", "https://thiagovictoria.github.io/garimpo/marca-email.png")
 
 
 # ------------------------------------------------------------------ datas
@@ -124,6 +134,17 @@ def calcular(vagas, cand, hist, agora=None):
 
 
 # ------------------------------------------------------------------ e-mail
+MESES = ("janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro",
+         "outubro", "novembro", "dezembro")
+
+
+def periodo_extenso(ini, fim):
+    """"23 a 29 de novembro" ou "30 de novembro a 6 de dezembro"."""
+    if ini.month == fim.month:
+        return f"{ini.day} a {fim.day} de {MESES[fim.month - 1]}"
+    return f"{ini.day} de {MESES[ini.month - 1]} a {fim.day} de {MESES[fim.month - 1]}"
+
+
 def e(x):
     return html.escape(str(x or ""))
 
@@ -134,14 +155,13 @@ def local(v):
     return ", ".join(x for x in (v.get("cidade"), v.get("estado")) if x) or ""
 
 
-def montar_email(r):
+def montar_email(r, tema=None):
     """(assunto, html) do resumo."""
     periodo = f'{r["ini"]:%d/%m} a {r["fim"]:%d/%m}'
     assunto = (f'garimpo · semana {periodo}: {r["novas"]} vagas novas, '
                f'{r["insc_semana"]} {"inscrição" if r["insc_semana"] == 1 else "inscrições"}')
-    dif = r["novas"] - r["novas_antes"]
-    dif_txt = (f"+{dif}" if dif > 0 else str(dif)) + " vs. semana anterior" if r["novas_antes"] else "primeira semana com comparação"
-    C = COR
+    C = TEMAS[tema or TEMA]
+    RC = C["rec"]
 
     def card(titulo, corpo):
         return (f'<tr><td style="padding:0 0 14px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" '
@@ -154,31 +174,31 @@ def montar_email(r):
                 f'color:{cor}">{valor}</div><div style="font-size:12px;color:{C["suave"]}">{rotulo}</div></td>')
 
     def vaga_linha(v, extra="", cor=None):
-        rec = REC.get(v.get("match_recomendacao"), REC[None])
+        rec_cor = RC.get(v.get("match_recomendacao"), RC[None])
         titulo = f'<a href="{e(v.get("link") or PAINEL)}" style="color:{C["tinta"]};text-decoration:none;font-weight:600">{e(v.get("titulo"))}</a>'
         sub = " · ".join(x for x in (e(v.get("empresa")), e(local(v)),
                                       NOME_PLATAFORMA.get(v.get("plataforma"), "")) if x)
         return (f'<tr><td style="padding:7px 0;border-top:1px solid {C["linha"]}">{titulo}'
                 f'<div style="font-size:12px;color:{C["suave"]};margin-top:2px">{sub}</div></td>'
                 f'<td style="padding:7px 0 7px 10px;border-top:1px solid {C["linha"]};text-align:right;white-space:nowrap;'
-                f'font-size:13px;color:{cor or rec[1]};font-weight:700">{extra or v.get("nota_match", "")}</td></tr>')
+                f'font-size:13px;color:{cor or rec_cor};font-weight:700">{extra or v.get("nota_match", "")}</td></tr>')
 
     # números da semana
     topo = ('<table role="presentation" width="100%"><tr>'
             + numero(r["novas"], "vagas novas") + numero(r["insc_semana"], "inscrições", C["verde"])
             + numero(len(r["respostas"]), "respostas") + numero(f'{r["taxa"]}%', "taxa de retorno")
-            + f'</tr></table><div style="font-size:12px;color:{C["fraco"]};text-align:center;margin-top:6px">{dif_txt}</div>')
+            + '</tr></table>')
 
     # de onde vieram
     maior = max([d["total"] for _, d in r["por_plat"]] or [1])
     origem = "".join(
         f'<tr><td style="padding:4px 0;font-size:13px;color:{C["tinta"]};width:96px">{e(p)}</td>'
-        f'<td style="padding:4px 8px"><div style="height:6px;border-radius:3px;background:{C["verde"]};'
+        f'<td style="padding:4px 8px"><div style="height:6px;border-radius:3px;background:{C["barra"]};'
         f'width:{max(4, round(d["total"] / maior * 100))}%"></div></td>'
         f'<td style="padding:4px 0;font-size:13px;text-align:right;color:{C["tinta"]};width:30px"><b>{d["total"]}</b></td>'
         f'<td style="padding:4px 0 4px 8px;font-size:12px;text-align:right;color:{C["suave"]};width:84px;white-space:nowrap">'
         f'{round(d["boas"] / d["total"] * 100)}% boas</td></tr>' for p, d in r["por_plat"])
-    recs = " &nbsp; ".join(f'<span style="color:{REC[k][1]}">●</span> {REC[k][0]} <b>{n}</b>'
+    recs = " &nbsp; ".join(f'<span style="color:{RC[k]}">●</span> {REC[k]} <b>{n}</b>'
                            for k, n in sorted(r["por_rec"].items(), key=lambda x: -x[1]) if k in REC)
     origem_html = (f'<table role="presentation" width="100%">{origem}</table>'
                    f'<div style="font-size:12px;color:{C["suave"]};margin-top:10px">{recs}</div>') if r["por_plat"] else \
@@ -190,7 +210,7 @@ def montar_email(r):
 
     resp = ('<table role="presentation" width="100%">'
             + "".join(vaga_linha(v, STATUS.get(v["status_novo"], v["status_novo"]),
-                              "#dc5f4c" if v["status_novo"] in ("reprovado", "sem_retorno") else C["verde"])
+                              C["alerta"] if v["status_novo"] in ("reprovado", "sem_retorno") else C["verde"])
                   for v in r["respostas"][:10])
             + "</table>") if r["respostas"] else \
         f'<div style="font-size:13px;color:{C["suave"]}">Nenhuma resposta registrada nesta semana.</div>'
@@ -209,15 +229,22 @@ def montar_email(r):
              f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:{C["fundo"]}">'
              f'<tr><td align="center" style="padding:24px 12px">'
              f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px">'
-             f'<tr><td style="padding:0 0 16px"><div style="font-size:22px;font-weight:800;color:{C["verde"]}">garimpo</div>'
-             f'<div style="font-size:14px;color:{C["suave"]}">Resumo da semana · {periodo}</div></td></tr>'
+             # topo: faixa verde-mata com a marca a esquerda e o titulo + periodo a direita
+             f'<tr><td style="padding:0 0 16px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" '
+             f'style="background:{C["mata"]};border-radius:14px"><tr>'
+             f'<td style="padding:18px 22px;vertical-align:middle">'
+             f'<img src="{MARCA}" width="128" height="35" alt="garimpo" style="display:block;border:0;width:128px;height:35px"></td>'
+             f'<td style="padding:18px 22px;text-align:right;vertical-align:middle">'
+             f'<div style="font-size:15px;font-weight:700;color:#f3ecdc">Resumo da semana</div>'
+             f'<div style="font-size:13px;color:{C["topo_texto"]};margin-top:2px">{periodo_extenso(r["ini"], r["fim"])}</div>'
+             f'</td></tr></table></td></tr>'
              + card("A semana em números", topo)
              + card("De onde vieram as vagas novas", origem_html)
              + card("⭐ Melhores vagas abertas", melhores)
              + card("📩 Respostas das empresas", resp)
              + paradas
              + f'<tr><td align="center" style="padding:6px 0 18px"><a href="{PAINEL}" style="display:inline-block;'
-             f'background:{C["verde"]};color:#ffffff;text-decoration:none;font-weight:700;font-size:14px;'
+             f'background:{C["botao"]};color:{C["botao_tinta"]};text-decoration:none;font-weight:700;font-size:14px;'
              f'padding:11px 22px;border-radius:10px">Abrir o painel</a></td></tr>'
              f'<tr><td style="font-size:11px;color:{C["fraco"]};text-align:center">Enviado automaticamente pelo robô do garimpo '
              f'toda segunda-feira.</td></tr></table></td></tr></table></body></html>')
