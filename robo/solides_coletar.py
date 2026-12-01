@@ -216,9 +216,8 @@ def main():
                 consultas_de.setdefault(vid, set()).add(tag)
             print(f"   {termo} | {tag}: {len(achadas)} vagas no periodo", flush=True)
 
+    # publicadas no sabado/domingo ENTRAM (a coleta de segunda olha o fim de semana); so contadas no rastreio
     fds = [k for k, v in vagas.items() if dia_vaga(v).weekday() >= 5]
-    for k in fds:
-        del vagas[k]
 
     chaves = [f"solides:{k}" for k in vagas]
     ja = set()
@@ -265,7 +264,7 @@ def main():
         "consultas_falhas": len(falhas),
         "vagas_brutas": brutas,
         "vagas_unicas_no_periodo": len(vagas),
-        "descartadas_fim_de_semana": len(fds),
+        "descartadas_fim_de_semana": 0,
         "descartadas_local": porta1["local"],
         "aprovadas": sum(1 for v in vagas.values()
                          if not cargo_fora_do_perfil(v.get("titulo") or "")
@@ -275,7 +274,7 @@ def main():
         "novas_aprovadas": len(aprovadas),
         "encerradas_detectadas": encerradas,
         "novas_chaves": [l["chave_unica"] for l in aprovadas],
-        "rastreio": {"porta1_nao_gravadas": porta1, "falhas": falhas[:20], "carga_do_dia": op.dia},
+        "rastreio": {"porta1_nao_gravadas": porta1, "publicadas_fim_de_semana": len(fds), "falhas": falhas[:20], "carga_do_dia": op.dia},
     }
     banco.upsert("solides_execucoes", [relatorio], conflito="ciclo")
 

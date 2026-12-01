@@ -175,9 +175,8 @@ def main():
     com_termos = {k: v for k, v in vagas.items() if termos_do_titulo(texto(v.get("title")))}
     no_periodo = {k: v for k, v in com_termos.items()
                   if dia_publicacao(v) and dia_ini <= dia_publicacao(v) <= dia_fim}
+    # publicadas no sabado/domingo ENTRAM (a coleta de segunda olha o fim de semana); so contadas no rastreio
     fds = [k for k, v in no_periodo.items() if dia_publicacao(v).weekday() >= 5]
-    for k in fds:
-        del no_periodo[k]
 
     # ja no banco (mesma chave) e repetidas de outra plataforma (titulo + empresa)
     chaves = [f"{PLATAFORMA}:{k}" for k in no_periodo]
@@ -221,13 +220,13 @@ def main():
         "vagas_unicas": len(vagas),
         "vagas_com_termos": len(com_termos),
         "vagas_unicas_no_periodo": len(no_periodo) + len(repetidas),
-        "descartadas_fim_de_semana": len(fds),
+        "descartadas_fim_de_semana": 0,
         "repetidas_outras_plataformas": len(repetidas),
         "descartadas_local": porta1["local"],
         "novas_no_ciclo": len(novas),
         "novas_aprovadas": len(aprovadas),
         "novas_chaves": [l["chave_unica"] for l in aprovadas],
-        "rastreio": {"porta1_nao_gravadas": porta1,
+        "rastreio": {"porta1_nao_gravadas": porta1, "publicadas_fim_de_semana": len(fds),
                      "falhas": falhas[:20], "horas_manual": op.horas, "horas_busca": horas_busca},
     }
     banco.upsert("indeed_execucoes", [relatorio], conflito="ciclo")

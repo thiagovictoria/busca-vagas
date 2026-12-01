@@ -218,12 +218,10 @@ def main():
     print(f"LinkedIn: buscando vagas das ultimas {horas} h", flush=True)
 
     vagas, falhas, avisos = buscar(horas)
-    fds = [k for k, v in vagas.items()                  # publicadas no sabado/domingo: descartadas
+    fds = [k for k, v in vagas.items()                  # publicadas no sabado/domingo: entram (so contadas)
            if v["publicado_dia"] and date.fromisoformat(v["publicado_dia"]).weekday() >= 5]
-    for k in fds:
-        del vagas[k]
     lista = list(vagas.values())
-    print(f"LinkedIn: {len(fds)} vagas de fim de semana descartadas")
+    print(f"LinkedIn: {len(fds)} vagas publicadas no fim de semana (entram normalmente)")
     print(f"LinkedIn: {len(lista)} vagas unicas | {len(falhas)} buscas falharam | {avisos} cartoes ignorados")
     for f in falhas[:5]:
         print("   falha:", f[:160])
