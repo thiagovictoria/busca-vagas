@@ -28,6 +28,8 @@ import requests
 
 PAINEL = "https://thiagovictoria.github.io/garimpo/"
 NAO_AVISAR = ()   # todas as recomendacoes sao avisadas (eliminadas com o motivo)
+# eliminadas avaliadas antes disto nao sao reenviadas pela rede de seguranca (o aviso delas comecou aqui)
+ELIMINADAS_DESDE = "2026-12-01T15:45:00+00:00"
 MAX_POR_COLETA = 25   # acima disso, manda as 25 melhores e um aviso com o restante
 ICONE = {"candidatar": "🟢", "avaliar": "🟡", "pular": "🔵", "eliminado": "🔴"}
 NOME_REC = {"candidatar": "Candidatar", "avaliar": "Avaliar", "pular": "Pular", "eliminado": "Eliminada"}
@@ -168,8 +170,11 @@ def avisar_pendentes(plataforma, horas=48):
     desde = (datetime.now(timezone.utc) - timedelta(hours=horas)).isoformat()
     vagas = banco.selecionar("garimpo_vagas", "chave_unica,plataforma,titulo,empresa,cidade,estado,modalidade,"
                              "tipo_contrato,link,nota_match,match_recomendacao,match_eliminatorio,motivo_match,"
-                             "encerrada_na_plataforma,publicado_em",
+                             "encerrada_na_plataforma,publicado_em,match_avaliado_em",
                              filtros={"plataforma": f"eq.{plataforma}", "match_avaliado_em": f"gte.{desde}"})
+    limite = datetime.fromisoformat(ELIMINADAS_DESDE)
+    vagas = [v for v in vagas if v.get("match_recomendacao") != "eliminado"
+             or (v.get("match_avaliado_em") and datetime.fromisoformat(v["match_avaliado_em"].replace("Z", "+00:00")) >= limite)]
     if not vagas:
         return
     chaves = [v["chave_unica"] for v in vagas]
