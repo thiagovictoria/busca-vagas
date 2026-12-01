@@ -74,12 +74,32 @@ def data(txt):
     return datetime.fromisoformat(str(txt).replace("Z", "+00:00")).astimezone(SP)
 
 
+def data_vista(v):
+    """Mesma regra do painel: vaga encontrada no fim de semana vai para a data de publicacao (se for de ate
+    7 dias antes e em dia util); senao, para o dia util anterior."""
+    achou = data(v.get("primeiro_visto_em") or v.get("publicado_em"))
+    if achou is None or achou.weekday() < 5:
+        return achou
+    pub = v.get("publicado_em")
+    if pub:
+        p = datetime.fromisoformat(str(pub).replace("Z", "+00:00"))
+        if p.utcoffset() is not None and (p.hour, p.minute, p.second) == (0, 0, 0) and p.utcoffset().total_seconds() == 0:
+            p = datetime(p.year, p.month, p.day, 12, tzinfo=SP)   # so o dia (ex.: Indeed): vale o dia local
+        p = p.astimezone(SP)
+        if p <= achou and (achou - p).days <= 7 and p.weekday() < 5:
+            return p
+    d = achou
+    while d.weekday() >= 5:
+        d -= timedelta(days=1)
+    return d
+
+
 # ------------------------------------------------------------------ dados
 def ler_banco():
     from banco import Supabase
     b = Supabase()
     vagas = b.selecionar("garimpo_vagas", "chave_unica,plataforma,titulo,empresa,cidade,estado,modalidade,link,"
-                         "nota_match,match_recomendacao,encerrada_na_plataforma,primeiro_visto_em")
+                         "nota_match,match_recomendacao,encerrada_na_plataforma,primeiro_visto_em,publicado_em")
     cand = {c["chave_unica"]: c for c in b.selecionar("garimpo_candidaturas",
                                                       "chave_unica,status,data_inscricao,atualizado_em")}
     hist = b.selecionar("garimpo_historico", "chave_unica,status_anterior,status_novo,alterado_em",
@@ -94,8 +114,8 @@ def calcular(vagas, cand, hist, agora=None):
     por_chave = {v["chave_unica"]: v for v in vagas}
     na = lambda d, a, b: d is not None and a <= d < b
 
-    novas = [v for v in vagas if na(data(v.get("primeiro_visto_em")), ini, fim)]
-    novas_antes = [v for v in vagas if na(data(v.get("primeiro_visto_em")), ini_antes, ini)]
+    novas = [v for v in vagas if na(data_vista(v), ini, fim)]
+    novas_antes = [v for v in vagas if na(data_vista(v), ini_antes, ini)]
     por_plat, por_rec = {}, {}
     for v in novas:
         p = NOME_PLATAFORMA.get(v.get("plataforma"), v.get("plataforma") or "?")
