@@ -305,8 +305,28 @@ def dados_exemplo():
     return vagas, cand, hist
 
 
+def telegram(texto):
+    """Aviso no Telegram de que o resumo saiu (ou nao). Nunca derruba o envio do e-mail."""
+    try:
+        from avisar import configurado, enviar as enviar_tg
+        if configurado():
+            enviar_tg(texto)
+    except Exception as e:
+        print(f"Aviso no Telegram falhou: {e}")
+
+
 def main():
     previa = "--previa" in sys.argv or "--exemplo" in sys.argv
+    if previa:
+        return montar_e_enviar(True)
+    try:
+        return montar_e_enviar(False)
+    except Exception as e:
+        telegram(f"⚠️ <b>Resumo semanal NÃO enviado</b>\n{html.escape(str(e)[:300])}")
+        raise
+
+
+def montar_e_enviar(previa):
     dados = dados_exemplo() if "--exemplo" in sys.argv else ler_banco()
     r = calcular(*dados)
     assunto, corpo = montar_email(r)
@@ -320,8 +340,10 @@ def main():
     faltam = [k for k in ("RESEND_API_KEY", "RESUMO_EMAIL") if not os.environ.get(k)]
     if faltam:
         print(f"Resumo NÃO enviado: faltam os secrets {', '.join(faltam)} no GitHub.")
+        telegram(f"⚠️ <b>Resumo semanal NÃO enviado</b>\nFaltam os secrets {', '.join(faltam)} no GitHub.")
         return 1
     print(f"Enviado pelo Resend (id {enviar(assunto, corpo)}).")
+    telegram(f"📧 <b>Resumo semanal enviado</b> para o seu e-mail\n{html.escape(assunto)}")
     return 0
 
 
