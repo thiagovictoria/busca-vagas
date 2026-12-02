@@ -38,10 +38,12 @@ from coletar_vagas import BRT, CIDADES_ALVO, TERMOS, cargo_fora_do_perfil, separ
 EMPRESAS = [
     # bancos, pagamentos e investimentos
     "btgpactual", "inter", "c6bank", "xpinc", "assessoriadeinvestimentosxp", "stone", "ebanx",
-    "getnet", "agibank",
+    "getnet", "agibank", "clara", "sezzle", "enforce",
     # tecnologia e consumo
     "ifoodcarreiras", "quintoandar", "gympass", "vtex", "jusbrasil", "wildlifestudios", "hotmartcareersbr",
-    "rdstation", "nuvem", "incognia", "blip", "agilize", "ilia", "launchpadtechnologiesinc", "arcoeducacao",
+    "rdstation", "nuvem", "incognia", "blip-global", "agilize", "ilia", "launchpadtechnologiesinc", "arcoeducacao",
+    # industria e consumo (vagas de dados remotas no Brasil)
+    "abinbev",
     # consultoria e remoto global
     "capco", "wikimedia",
 ]

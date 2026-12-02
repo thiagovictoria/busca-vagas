@@ -39,7 +39,7 @@ PLATAFORMA = "lever"
 EMPRESAS = {   # painel -> nome da empresa
     "jobgether": "Jobgether (empresa parceira)", "ciandt": "CI&T", "oowlish": "Oowlish", "coderio": "Coderio",
     "bluelightconsulting": "Bluelight", "swile": "Swile", "neon": "Neon", "kavak": "Kavak",
-    "jumpcloud": "JumpCloud", "toptal": "Toptal",
+    "jumpcloud": "JumpCloud", "toptal": "Toptal", "base-flowa": "Flowa",
 }
 HOSTS = ("https://api.lever.co", "https://api.eu.lever.co")
 PAUSA = 0.5

@@ -34,6 +34,7 @@ EMPRESAS = {   # painel -> nome da empresa (a API da Ashby nao traz o nome)
     "skydropx": "Frenet (Skydropx)", "belvo": "Belvo", "sardine": "Sardine", "canals": "Canals",
     "cambly": "Cambly", "hopper": "Hopper", "elevenlabs": "ElevenLabs", "halter": "Halter", "agent": "Agent",
     "oyster": "Oyster", "harvey": "Harvey", "airwallex": "Airwallex", "openai": "OpenAI", "supabase": "Supabase",
+    "kraken.com": "Kraken", "trm-labs": "TRM Labs",
 }
 API = "https://api.ashbyhq.com/posting-api/job-board/{}"
 PAUSA = 0.5
