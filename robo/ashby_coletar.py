@@ -24,6 +24,7 @@ import requests
 
 from alertas import alertar, resolver
 from banco import Supabase, filtro_em
+from empresas import carregar as carregar_empresas
 from coletar_vagas import BRT, cargo_fora_do_perfil, separar_porta1
 from greenhouse_coletar import (HORARIOS_DO_DIA, classificar_local, inicio_periodo, marcar_encerradas,
                                 termos_do_titulo)
@@ -83,7 +84,7 @@ def para_linha(j, empresa, termos, agora_utc, ciclo):
         "plataforma": PLATAFORMA,
         "id_externo": None,                      # id da Ashby e texto (uuid); fica na chave
         "titulo": (j.get("title") or "").strip(),
-        "empresa": EMPRESAS.get(empresa, empresa),
+        "empresa": EMPRESAS.get(empresa) or empresa,
         "cidade": cidade,
         "estado": estado,
         "pais": "Brasil" if passou else None,
@@ -119,6 +120,8 @@ def main():
         return 0
 
     banco = Supabase()
+    global EMPRESAS
+    EMPRESAS = carregar_empresas("ashby", EMPRESAS, banco)   # tabela garimpo_empresas (fallback: lista acima)
     execucoes = banco.selecionar("ashby_execucoes", "ciclo,sucesso")
     inicio = ciclo - timedelta(hours=op.horas) if op.horas else inicio_periodo(ciclo, execucoes)
     ini_utc, fim_utc = inicio.astimezone(timezone.utc), ciclo.astimezone(timezone.utc) + timedelta(hours=1)

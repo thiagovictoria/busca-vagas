@@ -33,6 +33,7 @@ import requests
 
 from alertas import alertar, resolver
 from banco import Supabase, filtro_em
+from empresas import carregar as carregar_empresas
 from coletar_vagas import BRT, CIDADES_ALVO, TERMOS, cargo_fora_do_perfil, separar_porta1, normalizar
 
 EMPRESAS = [
@@ -193,6 +194,8 @@ def main():
         return 0
 
     banco = Supabase()
+    global EMPRESAS
+    EMPRESAS = carregar_empresas("greenhouse", EMPRESAS, banco)   # tabela garimpo_empresas (fallback: lista acima)
     execucoes = banco.selecionar("greenhouse_execucoes", "ciclo,sucesso")
     inicio = ciclo - timedelta(hours=op.horas) if op.horas else inicio_periodo(ciclo, execucoes)
     ini_utc, fim_utc = inicio.astimezone(timezone.utc), ciclo.astimezone(timezone.utc) + timedelta(hours=1)
