@@ -2,6 +2,7 @@ name: E-mail · Resumo semanal
 
 # Toda segunda de manha (~07:47 de Brasilia) manda por e-mail o resumo da semana anterior.
 # So le o banco. O e-mail sai pelo Resend (secrets RESEND_API_KEY e RESUMO_EMAIL).
+# Avisa no Telegram se foi enviado ou nao (a previa nao avisa).
 # Rodar a mao: Actions > "E-mail · Resumo semanal" > Run workflow (marque "so_previa" para nao enviar).
 on:
   schedule:
@@ -25,6 +26,8 @@ jobs:
       SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
       RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
       RESUMO_EMAIL: ${{ secrets.RESUMO_EMAIL }}
+      TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
