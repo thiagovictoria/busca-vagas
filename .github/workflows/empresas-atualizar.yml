@@ -1,0 +1,40 @@
+name: Empresas · Atualizar listas (Greenhouse, Ashby, Lever)
+
+# Todo dia 1, ~06:13 de Brasilia: checa as empresas da tabela garimpo_empresas e inclui sozinho empresas novas
+# com vagas que passariam no garimpo. Avisa no Telegram o inicio e o fim. Nunca tira empresa da lista.
+# Rodar a mao: Actions > este workflow > Run workflow (marque "previa" para so ver, sem gravar nem avisar).
+on:
+  schedule:
+    - cron: "13 9 1 * *"   # 09:13 UTC = 06:13 em Brasilia, dia 1 de cada mes
+  workflow_dispatch:
+    inputs:
+      previa:
+        description: 'Previa: so mostra o resultado (nao grava nem avisa)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: empresas-atualizar
+  cancel-in-progress: false
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SUPABASE_URL: https://mjayohnvehotudjdmbwt.supabase.co
+      SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+      TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Atualizar as listas de empresas
+        working-directory: robo
+        run: python empresas_atualizar.py ${{ inputs.previa && '--previa' || '' }}
