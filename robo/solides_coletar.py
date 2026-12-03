@@ -119,6 +119,15 @@ def inicio_periodo(ciclo, execucoes):
     return max(inicio, ciclo - timedelta(hours=HORAS_MAX))
 
 
+def link_vaga(v):
+    """Link da vaga. Nas de "Empresa confidencial" a Solides devolve solides.jobs/vacancies/{id}, que cai na
+    pagina inicial; o endereco geral vagas.solides.com.br/vaga/{id} abre qualquer vaga so pelo numero."""
+    link = (v.get("link_candidatura") or "").strip()
+    if (not link or "solides.jobs/vacancies" in link) and str(v.get("id", "")).isdigit():
+        return f"https://vagas.solides.com.br/vaga/{v['id']}"
+    return link or None
+
+
 def para_linha(v, termos, consultas, agora_utc, ciclo):
     cidade, estado = cidade_estado(v.get("local"))
     modalidade = MODALIDADE.get(v.get("modalidade") or "", v.get("modalidade"))
@@ -141,7 +150,7 @@ def para_linha(v, termos, consultas, agora_utc, ciclo):
         "descricao": v.get("descricao"),
         # a Solides informa so o dia: guardado como meia-noite de Brasilia
         "publicado_em": datetime(dia.year, dia.month, dia.day, tzinfo=BRT).isoformat() if dia else None,
-        "link": v.get("link_candidatura"),
+        "link": link_vaga(v),
         "senioridade_titulo": v.get("senioridade"),
         "passou_filtro": passou and not cargo,
         "motivo_descarte": f"cargo: {cargo}" if cargo else (None if passou else "local"),
