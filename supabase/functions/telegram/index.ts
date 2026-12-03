@@ -119,9 +119,51 @@ async function vigia() {
 }
 
 // Toque nos botoes "✅ Inscrito" (insc:<chave>) e "🗑 Descartar" (desc:<chave>).
+// Botoes das respostas de recrutadores (funcao "email-resposta"):
+//   "eml:<id>"  -> aplica o status sugerido na candidatura;  "emli:<id>" -> ignora.
+const NOME_STATUS: Record<string, string> = {
+  em_analise: "Em análise", case: "Teste", entrevista: "Entrevista", proposta: "Proposta", reprovado: "Não avançou",
+};
+async function botaoEmail(cq: any, dados: string) {
+  const aplicar = dados.startsWith("eml:");
+  const id = dados.slice(aplicar ? 4 : 5);
+  const e = await um(`garimpo_emails?id=eq.${encodeURIComponent(id)}&select=id,chave_unica,status_sugerido,situacao,assunto`);
+  if (!e) {
+    await tg("answerCallbackQuery", { callback_query_id: cq.id, text: "E-mail não encontrado." });
+    return;
+  }
+  let aviso = "Ignorado.";
+  if (aplicar && e.situacao === "pendente" && e.chave_unica && e.status_sugerido) {
+    const c = await um(`garimpo_candidaturas?chave_unica=eq.${encodeURIComponent(e.chave_unica)}&select=data_inscricao,inscrito_por`);
+    const patch: Record<string, unknown> = { status: e.status_sugerido };
+    if (c && !c.data_inscricao) patch.data_inscricao = new Date().toISOString();
+    if (c && !c.inscrito_por) patch.inscrito_por = "voce";
+    const r = await sb(`garimpo_candidaturas?chave_unica=eq.${encodeURIComponent(e.chave_unica)}`, {
+      method: "PATCH", headers: { Prefer: "return=minimal" }, body: JSON.stringify(patch) });
+    if (!r.ok) {
+      await tg("answerCallbackQuery", { callback_query_id: cq.id, text: "Não consegui atualizar. Tente pelo painel." });
+      return;
+    }
+    aviso = `✅ Movida para ${NOME_STATUS[e.status_sugerido] ?? e.status_sugerido}.`;
+  } else if (aplicar && e.situacao !== "pendente") {
+    aviso = "Esse e-mail já foi resolvido.";
+  }
+  if (e.situacao === "pendente") {
+    await sb(`garimpo_emails?id=eq.${encodeURIComponent(id)}`, { method: "PATCH", headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({ situacao: aplicar ? "aplicado" : "ignorado", resolvido_em: new Date().toISOString() }) });
+  }
+  await tg("answerCallbackQuery", { callback_query_id: cq.id, text: aviso });
+  // tira os botoes e acrescenta o resultado no fim da mensagem
+  await tg("editMessageText", {
+    chat_id: cq.message.chat.id, message_id: cq.message.message_id, parse_mode: "HTML",
+    text: `${esc(cq.message.text ?? "")}\n\n<b>${esc(aviso)}</b>`, disable_web_page_preview: true,
+  });
+}
+
 async function botao(cq: any) {
   const dono = String(cq.from?.id) === CHAT && String(cq.message?.chat?.id) === CHAT;
   const dados = String(cq.data ?? "");
+  if (dono && (dados.startsWith("eml:") || dados.startsWith("emli:"))) return await botaoEmail(cq, dados);
   const acao = dados.startsWith("insc:") ? "insc" : dados.startsWith("desc:") ? "desc" : "";
   const chave = acao ? dados.slice(5) : "";
   if (!dono || !chave) {
