@@ -4,7 +4,7 @@ name: Sistema · Monitor de falhas
 # (e "✅ Resolvido" quando volta a dar certo), confere o repositorio do painel e o Supabase.
 on:
   workflow_run:
-    workflows: ["Gupy · Coleta de vagas e nota da IA", "Sólides · Coleta de vagas e nota da IA", "Greenhouse · Coleta de vagas e nota da IA", "Ashby · Coleta de vagas e nota da IA", "Lever · Coleta de vagas e nota da IA", "Indeed · Coleta de vagas e nota da IA", "Firjan · Coleta de vagas e nota da IA", "LinkedIn · Coleta de vagas (JobSpy) - PAUSADO", "Supabase · Publicar funções (telegram, linkedin-fila)", "Telegram · Teste do aviso", "E-mail · Resumo semanal", "Empresas · Atualizar listas (Greenhouse, Ashby, Lever)"]
+    workflows: ["Gupy · Coleta de vagas e nota da IA", "Sólides · Coleta de vagas e nota da IA", "Greenhouse · Coleta de vagas e nota da IA", "Ashby · Coleta de vagas e nota da IA", "Lever · Coleta de vagas e nota da IA", "Indeed · Coleta de vagas e nota da IA", "Firjan · Coleta de vagas e nota da IA", "LinkedIn · Coleta de vagas (JobSpy) - PAUSADO", "Supabase · Publicar funções (telegram, linkedin-fila, email-resposta)", "Telegram · Teste do aviso", "E-mail · Resumo semanal", "Empresas · Atualizar listas (Greenhouse, Ashby, Lever)"]
     types: [completed]
   workflow_dispatch:
 

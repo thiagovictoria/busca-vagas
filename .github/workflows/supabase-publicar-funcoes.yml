@@ -1,8 +1,9 @@
-name: Supabase · Publicar funções (telegram, linkedin-fila)
+name: Supabase · Publicar funções (telegram, linkedin-fila, email-resposta)
 
 # Publica as funcoes do Supabase e liga o webhook do bot do Telegram:
 #  - telegram: botao "Inscrito" das mensagens
 #  - linkedin-fila: porta do notebook (Acer) para ler a fila e gravar os links do LinkedIn
+#  - email-resposta: recebe do Google Apps Script os e-mails de recrutadores (marcador "garimpo" no Gmail)
 # Rodar manualmente sempre que algo em supabase/functions mudar.
 on:
   workflow_dispatch:
@@ -25,6 +26,9 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           GARIMPO_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
           ACER_TOKEN: ${{ secrets.ACER_TOKEN }}
+          EMAIL_SEGREDO: ${{ secrets.EMAIL_SEGREDO }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_AI_TOKEN: ${{ secrets.CLOUDFLARE_AI_TOKEN }}
         run: |
           SEGREDO=$(openssl rand -hex 24)
           echo "::add-mask::$SEGREDO"
@@ -37,10 +41,22 @@ jobs:
           else
             echo "Sem o secret ACER_TOKEN: a funcao linkedin-fila vai recusar o notebook."
           fi
+          if [ -n "$EMAIL_SEGREDO" ]; then
+            supabase secrets set --yes --project-ref "$REF" EMAIL_SEGREDO="$EMAIL_SEGREDO"
+          else
+            echo "Sem o secret EMAIL_SEGREDO: a funcao email-resposta vai recusar o Apps Script."
+          fi
+          if [ -n "$CLOUDFLARE_ACCOUNT_ID" ] && [ -n "$CLOUDFLARE_AI_TOKEN" ]; then
+            supabase secrets set --yes --project-ref "$REF" \
+              CLOUDFLARE_ACCOUNT_ID="$CLOUDFLARE_ACCOUNT_ID" CLOUDFLARE_AI_TOKEN="$CLOUDFLARE_AI_TOKEN"
+          else
+            echo "Sem os secrets da Cloudflare: a funcao email-resposta classifica so por palavras-chave."
+          fi
       - name: Publicar funcoes
         run: |
           supabase functions deploy telegram --yes --project-ref "$REF" --no-verify-jwt --use-api
           supabase functions deploy linkedin-fila --yes --project-ref "$REF" --no-verify-jwt --use-api
+          supabase functions deploy email-resposta --yes --project-ref "$REF" --no-verify-jwt --use-api
       - name: Ligar webhook do bot
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
