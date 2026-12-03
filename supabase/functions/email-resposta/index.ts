@@ -57,7 +57,7 @@ async function tg(metodo: string, corpo: Record<string, unknown>) {
 type Cand = { chave_unica: string; status: string; titulo: string; empresa: string; plataforma: string; pontos: number };
 
 // Candidaturas em andamento, com pontuacao por nome da empresa / titulo citados no e-mail.
-async function candidatas(texto: string): Promise<Cand[]> {
+async function candidatas(texto: string, marcador = ""): Promise<Cand[]> {
   const r = await sb(`garimpo_candidaturas?select=chave_unica,status,atualizado_em&status=in.(${ATIVAS.join(",")})`
     + `&order=atualizado_em.desc&limit=600`);
   const cands = r.ok ? await r.json() : [];
@@ -69,12 +69,15 @@ async function candidatas(texto: string): Promise<Cand[]> {
     for (const v of (rv.ok ? await rv.json() : [])) vagas[v.chave_unica] = v;
   }
   const t = norm(texto);
+  const marca = (norm(marcador).match(/[a-z0-9]{3,}/g) ?? []).filter((w) => !GENERICAS.has(w));
   return cands.filter((c: any) => vagas[c.chave_unica]).map((c: any) => {
     const v = vagas[c.chave_unica];
     let pontos = 0;
     for (const w of norm(v.empresa).match(/[a-z0-9]{4,}/g) ?? []) if (!GENERICAS.has(w) && t.includes(w)) pontos += 3;
     for (const w of norm(v.titulo).match(/[a-z0-9]{5,}/g) ?? []) if (t.includes(w)) pontos += 1;
     if (t.includes(norm(v.plataforma))) pontos += 1;
+    // marcador do Gmail com o nome da empresa (ex.: Emprego/Empresas/Ambev) vale mais que o texto
+    if (marca.length && marca.every((w) => norm(v.empresa).includes(w))) pontos += 6;
     if (["inscrita", "em_analise", "case", "entrevista", "proposta"].includes(c.status)) pontos += 1; // ja inscrito
     return { chave_unica: c.chave_unica, status: c.status, titulo: v.titulo, empresa: v.empresa, plataforma: v.plataforma, pontos };
   }).sort((a: Cand, b: Cand) => b.pontos - a.pontos);
@@ -101,7 +104,7 @@ Candidaturas possíveis:
 ${opcoes}
 
 E-mail:
-De: ${email.de}
+De: ${email.de}${email.marcador ? `\nPasta do Gmail (empresa): ${email.marcador}` : ""}
 Assunto: ${email.assunto}
 Texto: ${email.corpo.slice(0, 4000)}
 
@@ -133,7 +136,7 @@ Deno.serve(async (req) => {
   let e: any;
   try { e = await req.json(); } catch { return new Response("json invalido", { status: 400 }); }
   const email = { id: String(e.message_id ?? ""), de: String(e.de ?? ""), assunto: String(e.assunto ?? ""),
-    corpo: String(e.corpo ?? ""), data: e.data ? String(e.data) : null };
+    corpo: String(e.corpo ?? ""), data: e.data ? String(e.data) : null, marcador: String(e.marcador ?? "") };
   if (!email.id) return new Response("sem message_id", { status: 400 });
 
   // ja processado?
@@ -141,7 +144,7 @@ Deno.serve(async (req) => {
   if (ja.ok && (await ja.json()).length) return new Response("ja processado");
 
   const texto = `${email.de}\n${email.assunto}\n${email.corpo.slice(0, 6000)}`;
-  const todas = await candidatas(texto);
+  const todas = await candidatas(texto, email.marcador);
   const lista = todas.slice(0, 15);
   let origem = "ia";
   let r = await porIA(email, lista);
@@ -167,7 +170,7 @@ Deno.serve(async (req) => {
   });
   const linha = ins.ok ? (await ins.json())[0] : null;
   if (!linha) return new Response("ja processado");   // corrida: outra chamada gravou primeiro
-  if (r.categoria === "outro" && !r.cand) return new Response("ok (outro assunto, sem aviso)");
+  if (r.categoria === "outro") return new Response("ok (outro assunto, sem aviso)");
 
   const partes = [`${cat.icone} <b>${esc(cat.nome)}</b>`,
     `<b>De:</b> ${esc(email.de)}`, `<b>Assunto:</b> ${esc(email.assunto)}`];
