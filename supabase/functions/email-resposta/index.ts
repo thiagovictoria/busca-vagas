@@ -117,7 +117,9 @@ Responda exatamente: {"categoria": "...", "candidatura": <número da lista ou 0 
     const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${CF_CONTA}/ai/run/${CF_MODELO}`, {
       method: "POST",
       headers: { Authorization: `Bearer ${CF_TOKEN}`, "content-type": "application/json" },
-      body: JSON.stringify({ messages: [{ role: "user", content: prompt }], max_tokens: 200, temperature: 0 }),
+      body: JSON.stringify({ messages: [{ role: "user", content: prompt }], max_tokens: 400, temperature: 0,
+        // o Gemma 4 "pensa" antes de responder e gastava todos os tokens nisso; desligado, responde direto
+        chat_template_kwargs: { enable_thinking: false } }),
     });
     const j = await r.json();
     if (!r.ok || !j.success) return null;
