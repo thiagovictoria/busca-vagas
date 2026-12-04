@@ -34,6 +34,7 @@ const CATEGORIAS: Record<string, { nome: string; status: string | null; icone: s
   recusa: { nome: "Não avançou", status: "reprovado", icone: "🔴" },
   outro: { nome: "Outro assunto", status: null, icone: "✉️" },
 };
+const SINAL_PROCESSO = /candidat|inscri[cç]|processo seletivo|selecao|entrevista|teste|case|desafio|proposta|retorno|feedback|etapa|agendad|parabens|infelizmente|interview|application|applying|assessment|offer|next steps|unfortunately/;
 const ATIVAS = ["nova", "aprovada", "inscrita", "em_analise", "case", "entrevista", "proposta"];
 const GENERICAS = new Set(["empresa", "confidencial", "ltda", "grupo", "brasil", "brazil", "servicos", "comercio",
   "industria", "tecnologia", "solucoes", "consultoria", "banco", "holding", "participacoes"]);
@@ -69,7 +70,10 @@ async function candidatas(texto: string, marcador = ""): Promise<Cand[]> {
     for (const v of (rv.ok ? await rv.json() : [])) vagas[v.chave_unica] = v;
   }
   const t = norm(texto);
-  const marca = (norm(marcador).match(/[a-z0-9]{3,}/g) ?? []).filter((w) => !GENERICAS.has(w));
+  // pista da empresa: so marcadores Emprego/Empresas/<Empresa> (Plataformas/… nao diz a empresa).
+  // Peso moderado: alguns filtros juntam remetentes de varias empresas (ex.: SuccessFactors em "B3").
+  const empresaMarcador = marcador.startsWith("Emprego/Empresas/") ? marcador.split("/").pop() ?? "" : "";
+  const marca = (norm(empresaMarcador).match(/[a-z0-9]{3,}/g) ?? []).filter((w) => !GENERICAS.has(w));
   return cands.filter((c: any) => vagas[c.chave_unica]).map((c: any) => {
     const v = vagas[c.chave_unica];
     let pontos = 0;
@@ -77,7 +81,7 @@ async function candidatas(texto: string, marcador = ""): Promise<Cand[]> {
     for (const w of norm(v.titulo).match(/[a-z0-9]{5,}/g) ?? []) if (t.includes(w)) pontos += 1;
     if (t.includes(norm(v.plataforma))) pontos += 1;
     // marcador do Gmail com o nome da empresa (ex.: Emprego/Empresas/Ambev) vale mais que o texto
-    if (marca.length && marca.every((w) => norm(v.empresa).includes(w))) pontos += 6;
+    if (marca.length && marca.every((w) => norm(v.empresa).includes(w))) pontos += 4;
     if (["inscrita", "em_analise", "case", "entrevista", "proposta"].includes(c.status)) pontos += 1; // ja inscrito
     return { chave_unica: c.chave_unica, status: c.status, titulo: v.titulo, empresa: v.empresa, plataforma: v.plataforma, pontos };
   }).sort((a: Cand, b: Cand) => b.pontos - a.pontos);
@@ -104,7 +108,7 @@ Candidaturas possíveis:
 ${opcoes}
 
 E-mail:
-De: ${email.de}${email.marcador ? `\nPasta do Gmail (empresa): ${email.marcador}` : ""}
+De: ${email.de}${email.marcador ? `\nPasta do Gmail (pista, pode estar errada): ${email.marcador}` : ""}
 Assunto: ${email.assunto}
 Texto: ${email.corpo.slice(0, 4000)}
 
@@ -146,8 +150,11 @@ Deno.serve(async (req) => {
   const texto = `${email.de}\n${email.assunto}\n${email.corpo.slice(0, 6000)}`;
   const todas = await candidatas(texto, email.marcador);
   const lista = todas.slice(0, 15);
-  let origem = "ia";
-  let r = await porIA(email, lista);
+  // so vai para a IA o que tem cara de processo seletivo; o resto e "outro assunto" (sem aviso, sem gastar cota)
+  const temSinal = SINAL_PROCESSO.test(norm(`${email.assunto}\n${email.corpo.slice(0, 6000)}`));
+  let origem = temSinal ? "ia" : "filtro";
+  let r = temSinal ? await porIA(email, lista)
+    : { categoria: "outro", cand: null, motivo: "Sem sinal de processo seletivo." };
   if (!r) {
     origem = "regras";
     const unica = todas.length && todas[0].pontos >= 4 && (todas.length < 2 || todas[1].pontos < todas[0].pontos) ? todas[0] : null;
