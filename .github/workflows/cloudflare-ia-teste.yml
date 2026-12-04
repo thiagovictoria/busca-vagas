@@ -1,0 +1,29 @@
+name: Cloudflare IA · teste (diagnóstico)
+# Testa a chamada ao Workers AI com um e-mail de exemplo. Nao mostra segredos, so o status e a resposta.
+on:
+  workflow_dispatch:
+    inputs:
+      modelo:
+        description: "Modelo (vazio = padrao do garimpo)"
+        required: false
+        default: ""
+
+jobs:
+  teste:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Chamar o modelo
+        env:
+          CF_CONTA: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_AI_TOKEN }}
+          MODELO: ${{ inputs.modelo }}
+        run: |
+          M="${MODELO:-@cf/google/gemma-4-26b-a4b-it}"
+          echo "Modelo: $M"
+          [ -n "$CF_CONTA" ] || echo "AVISO: CLOUDFLARE_ACCOUNT_ID vazio"
+          [ -n "$CF_TOKEN" ] || echo "AVISO: CLOUDFLARE_AI_TOKEN vazio"
+          CORPO='{"messages":[{"role":"user","content":"Classifique o e-mail e responda SO com JSON {\"categoria\": \"...\"}. Categorias: confirmacao, teste, entrevista, proposta, recusa, outro.\nAssunto: Convite para entrevista\nTexto: Gostariamos de agendar uma entrevista com voce na quinta."}],"max_tokens":200,"temperature":0}'
+          curl -sS -w '\nHTTP %{http_code}\n' -X POST \
+            "https://api.cloudflare.com/client/v4/accounts/$CF_CONTA/ai/run/$M" \
+            -H "Authorization: Bearer $CF_TOKEN" -H "content-type: application/json" \
+            -d "$CORPO" | head -c 3000
