@@ -22,7 +22,7 @@ jobs:
           echo "Modelo: $M"
           [ -n "$CF_CONTA" ] || echo "AVISO: CLOUDFLARE_ACCOUNT_ID vazio"
           [ -n "$CF_TOKEN" ] || echo "AVISO: CLOUDFLARE_AI_TOKEN vazio"
-          CORPO='{"messages":[{"role":"user","content":"Classifique o e-mail e responda SO com JSON {\"categoria\": \"...\"}. Categorias: confirmacao, teste, entrevista, proposta, recusa, outro.\nAssunto: Convite para entrevista\nTexto: Gostariamos de agendar uma entrevista com voce na quinta."}],"max_tokens":200,"temperature":0}'
+          CORPO='{"messages":[{"role":"user","content":"Classifique o e-mail e responda SO com JSON {\"categoria\": \"...\"}. Categorias: confirmacao, teste, entrevista, proposta, recusa, outro.\nAssunto: Convite para entrevista\nTexto: Gostariamos de agendar uma entrevista com voce na quinta."}],"max_tokens":1500,"temperature":0,"chat_template_kwargs":{"enable_thinking":false}}'
           curl -sS -w '\nHTTP %{http_code}\n' -X POST \
             "https://api.cloudflare.com/client/v4/accounts/$CF_CONTA/ai/run/$M" \
             -H "Authorization: Bearer $CF_TOKEN" -H "content-type: application/json" \
