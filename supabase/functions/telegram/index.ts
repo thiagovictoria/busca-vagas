@@ -9,7 +9,10 @@
 //  TELEGRAM_TOKEN, TELEGRAM_CHAT_ID, TELEGRAM_WEBHOOK_SECRET, GARIMPO_SECRET_KEY
 
 const TOKEN = Deno.env.get("TELEGRAM_TOKEN") ?? "";
-const CHAT = Deno.env.get("TELEGRAM_CHAT_ID") ?? "";
+const CHAT = Deno.env.get("TELEGRAM_CHAT_ID") ?? "";   // seu usuario: so os seus toques valem
+// Grupo "Garimpo" no Telegram, com topicos (numeros nao sao segredo)
+const GRUPO = Deno.env.get("TELEGRAM_GRUPO_ID") || "-1005893270047";
+const TOPICO = { vagas: 2, emails: 4, robos: 6 };
 const SEGREDO = Deno.env.get("TELEGRAM_WEBHOOK_SECRET") ?? "";
 const SB_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SB_KEY = Deno.env.get("GARIMPO_SECRET_KEY") ?? "";
@@ -69,7 +72,7 @@ async function limpar(chave: string, descartada = false) {
 async function alertar(tipo: string, texto: string, horas = 6) {
   const ult = await um(`sistema_alertas?tipo=eq.${tipo}&select=enviado_em`).catch(() => null);
   if (ult && Date.now() - new Date(ult.enviado_em).getTime() < horas * 3600e3) return;
-  await tg("sendMessage", { chat_id: CHAT, text: texto });
+  await tg("sendMessage", { chat_id: GRUPO, message_thread_id: TOPICO.robos, text: texto });
   await sb("sistema_alertas?on_conflict=tipo", {
     method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
     body: JSON.stringify({ tipo, enviado_em: new Date().toISOString(), texto }),
@@ -80,7 +83,7 @@ async function resolver(tipo: string, texto: string) {
   const ult = await um(`sistema_alertas?tipo=eq.${tipo}&select=tipo`).catch(() => null);
   if (!ult) return;
   await sb(`sistema_alertas?tipo=eq.${tipo}`, { method: "DELETE" });
-  await tg("sendMessage", { chat_id: CHAT, text: `✅ Resolvido: ${texto}`, disable_notification: true });
+  await tg("sendMessage", { chat_id: GRUPO, message_thread_id: TOPICO.robos, text: `✅ Resolvido: ${texto}`, disable_notification: true });
 }
 
 // Vigia (chamado pelo pg_cron a cada 15 min): a coleta rodou? o LinkedIn atualizou?
@@ -161,7 +164,7 @@ async function botaoEmail(cq: any, dados: string) {
 }
 
 async function botao(cq: any) {
-  const dono = String(cq.from?.id) === CHAT && String(cq.message?.chat?.id) === CHAT;
+  const dono = String(cq.from?.id) === CHAT && [CHAT, GRUPO].includes(String(cq.message?.chat?.id));
   const dados = String(cq.data ?? "");
   if (dono && (dados.startsWith("eml:") || dados.startsWith("emli:"))) return await botaoEmail(cq, dados);
   const acao = dados.startsWith("insc:") ? "insc" : dados.startsWith("desc:") ? "desc" : "";

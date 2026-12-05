@@ -18,7 +18,9 @@ const ACER = Deno.env.get("ACER_TOKEN") ?? "";
 const SB_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SB_KEY = Deno.env.get("GARIMPO_SECRET_KEY") ?? "";
 const TG_TOKEN = Deno.env.get("TELEGRAM_TOKEN") ?? "";
-const TG_CHAT = Deno.env.get("TELEGRAM_CHAT_ID") ?? "";
+// Grupo "Garimpo" no Telegram, com topicos (numeros nao sao segredo)
+const GRUPO = Deno.env.get("TELEGRAM_GRUPO_ID") || "-1005893270047";
+const TOPICO = { vagas: 2, emails: 4, robos: 6 };
 
 function sb(caminho: string, init: RequestInit = {}) {
   const h: Record<string, string> = {
@@ -34,12 +36,12 @@ const json = (d: unknown, status = 200) =>
   new Response(JSON.stringify(d), { status, headers: { "content-type": "application/json" } });
 
 async function avisar(tipo: string, texto: string, horas = 6) {
-  if (!TG_TOKEN || !TG_CHAT) return false;
+  if (!TG_TOKEN) return false;
   const ult = await sb(`sistema_alertas?tipo=eq.${tipo}&select=enviado_em`).then((x) => x.json()).catch(() => []);
   if (ult?.[0] && Date.now() - new Date(ult[0].enviado_em).getTime() < horas * 3600e3) return false;
   await fetch(`https://api.telegram.org/bot${TG_TOKEN}/sendMessage`, {
     method: "POST", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ chat_id: TG_CHAT, text: texto }),
+    body: JSON.stringify({ chat_id: GRUPO, message_thread_id: TOPICO.robos, text: texto }),
   });
   await sb("sistema_alertas?on_conflict=tipo", {
     method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
@@ -132,10 +134,10 @@ const COLUNAS = ["job_id", "titulo", "empresa", "cidade", "estado", "local_texto
   "passou_filtro", "motivo_descarte", "link_publico", "dominio_publico", "e_gupy_publico", "botao_publico", "ha_quanto"];
 
 async function tg(texto: string, silencioso = false) {
-  if (!TG_TOKEN || !TG_CHAT) return;
+  if (!TG_TOKEN) return;
   await fetch(`https://api.telegram.org/bot${TG_TOKEN}/sendMessage`, {
     method: "POST", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ chat_id: TG_CHAT, text: texto, disable_notification: silencioso }),
+    body: JSON.stringify({ chat_id: GRUPO, message_thread_id: TOPICO.robos, text: texto, disable_notification: silencioso }),
   });
 }
 

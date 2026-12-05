@@ -13,7 +13,7 @@ from banco import Supabase
 
 
 def _telegram_ok():
-    return bool(os.environ.get("TELEGRAM_TOKEN") and os.environ.get("TELEGRAM_CHAT_ID"))
+    return bool(os.environ.get("TELEGRAM_TOKEN"))
 
 
 def alertar(tipo, texto, horas=6):
