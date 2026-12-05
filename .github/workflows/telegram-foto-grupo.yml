@@ -1,0 +1,17 @@
+name: Telegram · Foto do grupo
+# Coloca a logo do garimpo (assets/telegram-grupo.png) como foto do grupo Garimpo. O bot precisa ser admin.
+on:
+  workflow_dispatch:
+
+jobs:
+  foto:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - name: Trocar a foto do grupo
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+        run: |
+          curl -sS -X POST "https://api.telegram.org/bot${TELEGRAM_TOKEN}/setChatPhoto" \
+            -F chat_id=-1005893270047 -F photo=@assets/telegram-grupo.png
