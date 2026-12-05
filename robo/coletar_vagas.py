@@ -106,7 +106,9 @@ CARGO_FORA = ["lead", "tech lead", "qa", "arquiteto", "arquiteta", "arquiteto(a)
               # comercial / gestao
               "executivo", "executiva", "representante", "gerente",
               # ciencia de dados
-              "cientista de dados", "data scientist"]
+              "cientista de dados", "data scientist",
+              # banco de dados / DBA (infraestrutura, fora do perfil)
+              "banco de dados", "bancos de dados", "dba", "database administrator"]
 _CARGO_FORA_RE = [(t, re.compile(r"(?<![a-z0-9])" + re.escape(t) + r"(?![a-z0-9])")) for t in
                   sorted(CARGO_FORA, key=len, reverse=True)]
 
