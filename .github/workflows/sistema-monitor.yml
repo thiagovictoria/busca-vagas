@@ -41,5 +41,6 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
           curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendMessage" \
-            --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
+            --data-urlencode "chat_id=-1005893270047" \
+            --data-urlencode "message_thread_id=6" \
             --data-urlencode "text=⚠️ O Monitor de falhas do GitHub quebrou. Veja em Actions > Monitor de falhas." > /dev/null

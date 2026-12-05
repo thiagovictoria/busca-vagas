@@ -12,7 +12,10 @@ O numero de cada mensagem fica na tabela telegram_mensagens, para a mensagem sum
 a vaga e marcada (inscrita ou descartada) pelo site.
 Todas chegam com som. Se nao houver nada novo, nao manda nada.
 
-Variaveis (no GitHub: secrets TELEGRAM_TOKEN e TELEGRAM_CHAT_ID). Sem elas, nao faz nada.
+Destino: o grupo "Garimpo" no Telegram, separado em topicos (Vagas, E-mails, Robos).
+As vagas vao para o topico Vagas; o resto (alertas, resumo, empresas) vai para Robos.
+Variaveis (no GitHub: secret TELEGRAM_TOKEN). TELEGRAM_GRUPO_ID e opcional (padrao abaixo).
+Sem o token, nao faz nada.
 
 Teste manual:  python robo/avisar.py --teste
 """
@@ -40,14 +43,19 @@ MODALIDADE = {"remote": "Remoto", "hybrid": "Híbrido", "on-site": "Presencial"}
 NOME_PLATAFORMA = {"gupy": "Gupy", "solides": "Sólides", "greenhouse": "Greenhouse", "ashby": "Ashby", "lever": "Lever", "indeed": "Indeed", "firjan": "Firjan"}
 SO_DIA = {"solides", "indeed", "firjan"}   # plataformas que informam so o dia da publicacao (sem hora)
 
+# Grupo "Garimpo" (com topicos). O numero do grupo e de cada topico nao sao segredo.
+GRUPO = os.environ.get("TELEGRAM_GRUPO_ID") or "-1005893270047"
+TOPICOS = {"vagas": 2, "emails": 4, "robos": 6}
+
 
 def configurado():
-    return bool(os.environ.get("TELEGRAM_TOKEN") and os.environ.get("TELEGRAM_CHAT_ID"))
+    return bool(os.environ.get("TELEGRAM_TOKEN"))
 
 
-def enviar(texto, botoes=None, silencioso=False):
-    token, chat = os.environ["TELEGRAM_TOKEN"], os.environ["TELEGRAM_CHAT_ID"]
-    corpo = {"chat_id": chat, "text": texto, "parse_mode": "HTML", "disable_web_page_preview": True,
+def enviar(texto, botoes=None, silencioso=False, topico="robos"):
+    """Manda no grupo, no topico indicado ("vagas", "emails" ou "robos")."""
+    token = os.environ["TELEGRAM_TOKEN"]
+    corpo = {"chat_id": GRUPO, "message_thread_id": TOPICOS[topico], "text": texto, "parse_mode": "HTML", "disable_web_page_preview": True,
              "disable_notification": silencioso}
     if botoes:  # (texto, url) abre link; (texto, None, dados) e botao de acao
         links = [{"text": b[0], "url": b[1]} for b in botoes if b[1]]
@@ -111,8 +119,7 @@ def guardar_mensagens(enviadas):
         return
     try:
         from banco import Supabase
-        chat = os.environ["TELEGRAM_CHAT_ID"]
-        Supabase().upsert("telegram_mensagens", [{"chave_unica": c, "chat_id": chat, "message_id": m}
+        Supabase().upsert("telegram_mensagens", [{"chave_unica": c, "chat_id": GRUPO, "message_id": m}
                                               for c, m in enviadas.items()])
     except Exception as e:
         print(f"Aviso no Telegram: nao consegui guardar os numeros das mensagens ({e})")
@@ -136,7 +143,7 @@ def avisar_novas(vagas):
     """vagas: dicts com titulo, empresa, cidade, modalidade, link, nota_match, match_recomendacao,
     encerrada_na_plataforma. Nunca derruba a execucao: erros so sao impressos."""
     if not configurado():
-        print("Aviso no Telegram: nao configurado (sem TELEGRAM_TOKEN/TELEGRAM_CHAT_ID).")
+        print("Aviso no Telegram: nao configurado (sem TELEGRAM_TOKEN).")
         return
     novas = [v for v in vagas if v.get("match_recomendacao") not in NAO_AVISAR and not v.get("encerrada_na_plataforma")]
     fora = descartadas({v.get("chave_unica") for v in novas} - {None})
@@ -150,14 +157,15 @@ def avisar_novas(vagas):
     for v in novas[:MAX_POR_COLETA]:
         try:
             texto, botoes = montar(v)
-            enviadas[v["chave_unica"]] = enviar(texto, botoes)
+            enviadas[v["chave_unica"]] = enviar(texto, botoes, topico="vagas")
         except Exception as e:
             print(f"Aviso no Telegram: FALHOU em {v.get('chave_unica')} ({e})")
         time.sleep(1.1)  # o Telegram aceita ~1 mensagem por segundo no mesmo chat
     resto = len(novas) - MAX_POR_COLETA
     if resto > 0:
         try:
-            enviar(f"+ {resto} outras vagas novas nesta coleta. Veja no painel.", [("Abrir o painel", PAINEL)])
+            enviar(f"+ {resto} outras vagas novas nesta coleta. Veja no painel.", [("Abrir o painel", PAINEL)],
+                   topico="vagas")
         except Exception as e:
             print(f"Aviso no Telegram: FALHOU no resumo ({e})")
     guardar_mensagens(enviadas)
@@ -201,7 +209,7 @@ if __name__ == "__main__":
         sys.exit(0)
     if "--teste" in sys.argv:
         if not configurado():
-            print("Faltam os secrets TELEGRAM_TOKEN e/ou TELEGRAM_CHAT_ID.")
+            print("Falta o secret TELEGRAM_TOKEN.")
             sys.exit(1)
         agora = datetime.now(SP).isoformat()
         exemplo = [{"titulo": "Analista de BI SR (exemplo)", "empresa": "Empresa Teste", "cidade": "",
@@ -218,9 +226,15 @@ if __name__ == "__main__":
                     "modalidade": "remote", "plataforma": "indeed", "link": PAINEL, "nota_match": 15,
                     "match_recomendacao": "eliminado", "publicado_em": agora,
                     "match_eliminatorio": "exige atuação híbrida presencial em Florianópolis/SC"}]
-        enviar("✅ Teste do Garimpo: toque em \"✅ Inscrito\" ou \"🗑 Descartar\" numa das vagas de exemplo; ela deve sumir.")
+        enviar("✅ Teste do Garimpo: toque em \"✅ Inscrito\" ou \"🗑 Descartar\" numa das vagas de exemplo; ela deve sumir.",
+               topico="vagas")
         for v in exemplo:
             time.sleep(1.1)
             texto, botoes = montar(v)
-            enviar(texto, botoes)
+            enviar(texto, botoes, topico="vagas")
+        if "--todos" in sys.argv:
+            time.sleep(1.1)
+            enviar("📧 Teste: aqui chegam as respostas de recrutadores.", topico="emails", silencioso=True)
+            time.sleep(1.1)
+            enviar("⚙️ Teste: aqui chegam falhas e avisos dos robôs.", topico="robos", silencioso=True)
         print("Mensagens de teste enviadas.")

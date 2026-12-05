@@ -15,7 +15,9 @@ const CF_CONTA = Deno.env.get("CLOUDFLARE_ACCOUNT_ID") ?? "";
 const CF_TOKEN = Deno.env.get("CLOUDFLARE_AI_TOKEN") ?? "";
 const CF_MODELO = Deno.env.get("CLOUDFLARE_AI_MODELO") || "@cf/google/gemma-4-26b-a4b-it";
 const TOKEN = Deno.env.get("TELEGRAM_TOKEN") ?? "";
-const CHAT = Deno.env.get("TELEGRAM_CHAT_ID") ?? "";
+// Grupo "Garimpo" no Telegram, com topicos (numeros nao sao segredo)
+const GRUPO = Deno.env.get("TELEGRAM_GRUPO_ID") || "-1005893270047";
+const TOPICO = { vagas: 2, emails: 4, robos: 6 };
 const SB_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SB_KEY = Deno.env.get("GARIMPO_SECRET_KEY") ?? "";
 
@@ -190,7 +192,7 @@ Deno.serve(async (req) => {
     ? [[{ text: `✅ Mover para ${NOME_STATUS[sugerido]}`, callback_data: `eml:${linha.id}` },
         { text: "Ignorar", callback_data: `emli:${linha.id}` }]]
     : [];
-  const m = await tg("sendMessage", { chat_id: CHAT, parse_mode: "HTML", text: partes.join("\n"),
+  const m = await tg("sendMessage", { chat_id: GRUPO, message_thread_id: TOPICO.emails, parse_mode: "HTML", text: partes.join("\n"),
     disable_web_page_preview: true, ...(botoes.length ? { reply_markup: { inline_keyboard: botoes } } : {}) });
   if (m.ok) {
     await sb(`garimpo_emails?id=eq.${linha.id}`, { method: "PATCH", headers: { Prefer: "return=minimal" },
