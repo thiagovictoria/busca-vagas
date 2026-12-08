@@ -75,12 +75,16 @@ Regras:
   que o candidato claramente nao atende (ex.: registro profissional obrigatorio que ele nao
   tem, formacao especifica obrigatoria diferente, salario maximo informado abaixo do minimo
   do perfil). Ingles fluente NAO e eliminatorio. Caso contrario, null.
+- "financeiro_operacional": true SOMENTE se o dia a dia da vaga for predominantemente rotina
+  financeira operacional/transacional (contas a pagar, contas a receber, cobranca, faturamento,
+  conciliacao, tesouraria, lancamentos/fechamento contabil, fiscal). Se a vaga tiver parte
+  relevante de analise, BI, indicadores, planejamento ou FP&A (mesmo citando essas rotinas), false.
 - "recomendacao": "candidatar" (boa aderencia), "avaliar" (aderencia parcial) ou "pular".
 - "pontos_fortes" e "lacunas": ate 4 itens curtos cada, em portugues.
 - "motivo": 1 ou 2 frases em portugues resumindo a avaliacao.
 
 Responda APENAS com um JSON valido, sem texto fora dele, neste formato:
-{{"criterios": {{{chaves}}}, "eliminatorio": null, "pontos_fortes": [], "lacunas": [],
+{{"criterios": {{{chaves}}}, "eliminatorio": null, "financeiro_operacional": false, "pontos_fortes": [], "lacunas": [],
   "recomendacao": "avaliar", "motivo": ""}}
 
 PERFIL DO CANDIDATO:
@@ -216,6 +220,10 @@ def texto_vaga(v):
     )
 
 
+AREA_MAX_FIN_OP = 10   # de 25
+MOTIVO_FIN_OP = "Rotina financeira operacional (contas a pagar/receber, cobrança, conciliação, tesouraria)"
+
+
 def calcular(resposta, vaga):
     """Valida a resposta da IA e calcula a nota final."""
     brutos = resposta.get("criterios") or {}
@@ -236,6 +244,13 @@ def calcular(resposta, vaga):
             f"salario maximo informado (R$ {int(float(salario_max)):,}) abaixo do minimo de R$ {SALARIO_MINIMO:,}".replace(",", ".")
     if eliminatorio:
         nota = min(nota, TETO_ELIMINATORIO)
+
+    # Rotina financeira operacional (contas a pagar/receber, cobranca...): o perfil nao quer.
+    # So elimina com a IA marcando E nota baixa em "area" (vagas mistas, com BI de verdade, seguem).
+    fin_op = resposta.get("financeiro_operacional")
+    fin_op = fin_op is True or str(fin_op).strip().lower() in ("true", "sim", "1")
+    if fin_op and criterios.get("area", 99) <= AREA_MAX_FIN_OP and not eliminatorio:
+        eliminatorio = MOTIVO_FIN_OP
 
     recomendacao = resposta.get("recomendacao")
     if recomendacao not in RECOMENDACOES_IA:
