@@ -108,8 +108,10 @@ def montar(v):
         linhas.append(f"<i>{quando(v)}</i>")
     chave = v.get("chave_unica") or "teste"
     nome = NOME_PLATAFORMA.get(v.get("plataforma") or "gupy", "site")
+    # vaga eliminada pela maquina: "Eliminar" confirma a eliminacao (nao conta em nada), nao e um descarte
+    fim = ("⛔ Eliminar", None, f"elim:{chave}") if rec == "eliminado" else ("🗑 Descartar", None, f"desc:{chave}")
     botoes = (([(f"Ver na {nome}", v["link"])] if v.get("link") else [])
-              + [("✅ Inscrito", None, f"insc:{chave}"), ("🗑 Descartar", None, f"desc:{chave}")])
+              + [("✅ Inscrito", None, f"insc:{chave}"), fim])
     return "\n".join(linhas), botoes
 
 
@@ -126,13 +128,13 @@ def guardar_mensagens(enviadas):
 
 
 def descartadas(chaves):
-    """Chaves das vagas que voce marcou como descartada no painel (se der erro, nenhuma)."""
+    """Chaves das vagas que voce descartou ou eliminou no painel (se der erro, nenhuma)."""
     if not chaves:
         return set()
     try:
         from banco import Supabase, filtro_em
         linhas = Supabase().selecionar("garimpo_candidaturas", "chave_unica",
-                                       filtros={"chave_unica": filtro_em(list(chaves)), "status": "eq.descartada"})
+                                       filtros={"chave_unica": filtro_em(list(chaves)), "status": "in.(descartada,eliminada)"})
         return {l["chave_unica"] for l in linhas}
     except Exception as e:
         print(f"Aviso no Telegram: nao consegui checar descartadas ({e})")

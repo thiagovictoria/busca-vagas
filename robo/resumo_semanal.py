@@ -114,6 +114,10 @@ def calcular(vagas, cand, hist, agora=None):
     por_chave = {v["chave_unica"]: v for v in vagas}
     na = lambda d, a, b: d is not None and a <= d < b
 
+    # mesma regra do painel: eliminada pela maquina que voce nao aceitou fica fora de todas as contas
+    st = lambda v: cand.get(v["chave_unica"], {}).get("status", "nova")
+    vagas = [v for v in vagas if not (st(v) == "eliminada" or (st(v) == "nova" and v.get("match_recomendacao") == "eliminado"))]
+    por_chave = {v["chave_unica"]: v for v in vagas}
     novas = [v for v in vagas if na(data_vista(v), ini, fim)]
     novas_antes = [v for v in vagas if na(data_vista(v), ini_antes, ini)]
     por_plat, por_rec = {}, {}

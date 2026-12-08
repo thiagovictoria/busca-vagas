@@ -24,9 +24,9 @@ const SB_KEY = Deno.env.get("GARIMPO_SECRET_KEY") ?? "";
 const NOME_STATUS: Record<string, string> = {
   nova: "Para avaliar", aprovada: "Quero me inscrever", inscrita: "Inscrito", em_analise: "Em análise",
   case: "Teste", entrevista: "Entrevista", proposta: "Proposta", contratado: "Contratado",
-  descartada: "Descartada", reprovado: "Não avançou", sem_retorno: "Sem retorno",
+  descartada: "Descartada", eliminada: "Eliminada", reprovado: "Não avançou", sem_retorno: "Sem retorno",
 };
-const ETAPA: Record<string, number> = { nova: 0, descartada: 0, aprovada: 1, inscrita: 2, reprovado: 2, sem_retorno: 2,
+const ETAPA: Record<string, number> = { nova: 0, descartada: 0, eliminada: 0, aprovada: 1, inscrita: 2, reprovado: 2, sem_retorno: 2,
   em_analise: 3, case: 4, entrevista: 4, proposta: 5, contratado: 6 };
 const CATEGORIAS: Record<string, { nome: string; status: string | null; icone: string }> = {
   confirmacao: { nome: "Confirmação de inscrição", status: "em_analise", icone: "📨" },
