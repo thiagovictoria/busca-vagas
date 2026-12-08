@@ -48,7 +48,7 @@ async function um(caminho: string) {
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 // Apaga (ou, se tiver mais de 48h, edita) a mensagem da vaga e esquece o registro.
-async function limpar(chave: string, descartada = false) {
+async function limpar(chave: string, final = "") {   // final: "descartada" | "eliminada" | "" (inscrita)
   const aviso = await um(`telegram_mensagens?chave_unica=eq.${encodeURIComponent(chave)}&select=chat_id,message_id`);
   if (!aviso) return;
   const apagou = await tg("deleteMessage", { chat_id: aviso.chat_id, message_id: aviso.message_id });
@@ -61,7 +61,7 @@ async function limpar(chave: string, descartada = false) {
       chat_id: aviso.chat_id,
       message_id: aviso.message_id,
       parse_mode: "HTML",
-      text: `${descartada ? "🗑 <b>Descartada</b>" : "✅ <b>Inscrito</b>"} em ${quando}\n${esc(v?.titulo ?? "")}\n${esc(v?.empresa ?? "")}`,
+      text: `${final === "eliminada" ? "⛔ <b>Eliminada</b>" : final === "descartada" ? "🗑 <b>Descartada</b>" : "✅ <b>Inscrito</b>"} em ${quando}\n${esc(v?.titulo ?? "")}\n${esc(v?.empresa ?? "")}`,
       reply_markup: { inline_keyboard: [] },
     });
   }
@@ -167,7 +167,8 @@ async function botao(cq: any) {
   const dono = String(cq.from?.id) === CHAT && [CHAT, GRUPO].includes(String(cq.message?.chat?.id));
   const dados = String(cq.data ?? "");
   if (dono && (dados.startsWith("eml:") || dados.startsWith("emli:"))) return await botaoEmail(cq, dados);
-  const acao = dados.startsWith("insc:") ? "insc" : dados.startsWith("desc:") ? "desc" : "";
+  // "elim:" = confirmar a eliminacao feita pela maquina (vaga sai da revisao e nao entra em nenhuma conta)
+  let acao = dados.startsWith("insc:") ? "insc" : dados.startsWith("desc:") ? "desc" : dados.startsWith("elim:") ? "elim" : "";
   const chave = acao ? dados.slice(5) : "";
   if (!dono || !chave) {
     await tg("answerCallbackQuery", { callback_query_id: cq.id, text: "Ação não permitida." });
@@ -183,8 +184,14 @@ async function botao(cq: any) {
     await tg("answerCallbackQuery", { callback_query_id: cq.id, text: "Vaga não encontrada no painel." });
     return;
   }
+  // mensagens antigas de vaga eliminada tinham "Descartar": vale como "Eliminar"
+  if (acao === "desc") {
+    const v = await um(`garimpo_vagas?chave_unica=eq.${encodeURIComponent(chave)}&select=match_recomendacao`);
+    if (v?.match_recomendacao === "eliminado") acao = "elim";
+  }
+  const final = acao === "insc" ? "" : acao === "elim" ? "eliminada" : "descartada";
   if (PARA_AVALIAR.includes(c.status)) {
-    const patch: Record<string, unknown> = { status: acao === "insc" ? "em_analise" : "descartada" };
+    const patch: Record<string, unknown> = { status: acao === "insc" ? "em_analise" : final };
     if (acao === "insc" && !c.data_inscricao) patch.data_inscricao = new Date().toISOString();
     if (acao === "insc" && !c.inscrito_por) patch.inscrito_por = "voce";
     const r = await sb(`garimpo_candidaturas?chave_unica=eq.${encodeURIComponent(chave)}`, {
@@ -197,9 +204,11 @@ async function botao(cq: any) {
       return;
     }
   }
-  const texto = acao === "insc" ? "✅ Marcada como inscrita (Em análise)." : "🗑 Vaga descartada (veja em Descartadas no painel).";
+  const texto = acao === "insc" ? "✅ Marcada como inscrita (Em análise)."
+    : acao === "elim" ? "⛔ Eliminação confirmada (não entra em nenhuma conta)."
+    : "🗑 Vaga descartada (veja em Descartadas no painel).";
   await tg("answerCallbackQuery", { callback_query_id: cq.id, text: texto });
-  await limpar(chave, acao === "desc");
+  await limpar(chave, final);
 }
 
 Deno.serve(async (req) => {
@@ -234,7 +243,7 @@ async function atender(req: Request): Promise<Response> {
   //    So age se o banco confirmar que a vaga saiu de "para avaliar" (chamada sem efeito caso contrario).
   if (corpo.tipo === "limpar" && typeof corpo.chave_unica === "string") {
     const c = await um(`garimpo_candidaturas?chave_unica=eq.${encodeURIComponent(corpo.chave_unica)}&select=status`);
-    if (c && !PARA_AVALIAR.includes(c.status)) await limpar(corpo.chave_unica, c.status === "descartada");
+    if (c && !PARA_AVALIAR.includes(c.status)) await limpar(corpo.chave_unica, ["descartada", "eliminada"].includes(c.status) ? c.status : "");
     return new Response("ok");
   }
 
