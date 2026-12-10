@@ -45,7 +45,7 @@ def titulo_cheio(t):
 
 def titulo_base(t):
     """So o comeco do titulo, antes de ' - ', ' – ', ' | ' ou parenteses (ex.: 'Analista Financeiro Pleno')."""
-    return palavras(re.split(r"\s[-–|]\s|\(|\[", t or "")[0])
+    return palavras(re.split(r"\s[-–|]\s|\s\(|\s\[", t or "")[0])
 
 
 def parecidos(a, b, minimo):
@@ -128,10 +128,11 @@ def marcar(banco=None, tudo=False, previa=False):
     por_chave = {v["chave_unica"]: v for v in vagas}
     raiz = lambda v: por_chave.get(v.get("repetida_de")) or v
     ligadas, avisos = [], []
+    sugestao = {}   # chave da vaga do intermediario -> (pontos, vaga original sugerida)
+    eh_inter = lambda v: bool(INTERMEDIARIO.search(v.get("empresa") or ""))
     for i, b in enumerate(vagas):
         if b.get("repetida_de"):
             continue
-        melhor_aviso = None
         for a in vagas[:i]:
             if a.get("repetida_de") or a is b:
                 continue
@@ -146,12 +147,22 @@ def marcar(banco=None, tudo=False, previa=False):
                 ligadas.append((copia, orig))
                 if copia is b:
                     break
-            elif tipo == "aviso" and not b.get("possivel_repetida_de"):
-                if melhor_aviso is None or etapa(a) > etapa(melhor_aviso):
-                    melhor_aviso = a
-        if melhor_aviso is not None and not b.get("repetida_de") and not b.get("possivel_repetida_de"):
-            b["possivel_repetida_de"] = melhor_aviso["chave_unica"]
-            avisos.append((b, melhor_aviso))
+            elif tipo == "aviso":
+                # o aviso fica so na vaga do intermediario (Jobgether/Jobbol/Confidencial), apontando para a
+                # vaga com a empresa de verdade; se houver varias, a de titulo mais parecido (depois, a mais adiantada)
+                inter, real = (a, b) if eh_inter(a) else (b, a)
+                if inter.get("possivel_repetida_de"):
+                    continue
+                t_i, t_r = titulo_cheio(inter["titulo"]), titulo_cheio(real["titulo"])
+                pontos = (len(t_i & t_r) / (len(t_i | t_r) or 1), etapa(real))
+                atual = sugestao.get(inter["chave_unica"])
+                if atual is None or pontos > atual[0]:
+                    sugestao[inter["chave_unica"]] = (pontos, real)
+    for chave, (_, real) in sugestao.items():
+        v = por_chave[chave]
+        if not v.get("repetida_de") and not real.get("repetida_de"):
+            v["possivel_repetida_de"] = real["chave_unica"]
+            avisos.append((v, real))
 
     for copia, orig in ligadas:
         print(f"[repetida] {copia['plataforma']}: {copia['titulo']} ({copia.get('empresa')}) -> "
