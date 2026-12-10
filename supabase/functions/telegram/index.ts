@@ -163,13 +163,67 @@ async function botaoEmail(cq: any, dados: string) {
   });
 }
 
+// Vagas repetidas entre plataformas: "rep:<chave>" junta com a original sugerida; "nrep:<chave>" dispensa a sugestao.
+const ETAPA: Record<string, number> = { nova: 0, descartada: 0, eliminada: 0, aprovada: 1, inscrita: 2, reprovado: 2,
+  sem_retorno: 2, em_analise: 3, case: 4, entrevista: 4, proposta: 5, contratado: 6 };
+
+async function patchCand(filtro: string, valores: Record<string, unknown>) {
+  return await sb(`garimpo_candidaturas?${filtro}`, { method: "PATCH", headers: { Prefer: "return=minimal" },
+    body: JSON.stringify(valores) });
+}
+
+async function semBotoesRepetida(cq: any) {
+  const teclado = (cq.message?.reply_markup?.inline_keyboard ?? [])
+    .map((l: any[]) => l.filter((b) => !/^n?rep:/.test(b.callback_data ?? "")))
+    .filter((l: any[]) => l.length);
+  await tg("editMessageReplyMarkup", { chat_id: cq.message.chat.id, message_id: cq.message.message_id,
+    reply_markup: { inline_keyboard: teclado } });
+}
+
+async function botaoRepetida(cq: any, dados: string) {
+  const juntar = dados.startsWith("rep:");
+  const chave = dados.slice(juntar ? 4 : 5);
+  const c = await um(`garimpo_candidaturas?chave_unica=eq.${encodeURIComponent(chave)}&select=status,possivel_repetida_de`);
+  if (!c) {
+    await tg("answerCallbackQuery", { callback_query_id: cq.id, text: "Vaga não encontrada no painel." });
+    return;
+  }
+  if (!juntar) {
+    await patchCand(`chave_unica=eq.${encodeURIComponent(chave)}`, { possivel_repetida_de: "-" });
+    await tg("answerCallbackQuery", { callback_query_id: cq.id, text: "Ok, não é repetida." });
+    await semBotoesRepetida(cq);
+    return;
+  }
+  let origChave = c.possivel_repetida_de;
+  let o = origChave && origChave !== "-"
+    ? await um(`garimpo_candidaturas?chave_unica=eq.${encodeURIComponent(origChave)}&select=chave_unica,status,repetida_de`) : null;
+  if (o?.repetida_de) {
+    origChave = o.repetida_de;
+    o = await um(`garimpo_candidaturas?chave_unica=eq.${encodeURIComponent(origChave)}&select=chave_unica,status,repetida_de`);
+  }
+  if (!o) {
+    await tg("answerCallbackQuery", { callback_query_id: cq.id, text: "Não achei a vaga original. Junte pelo painel." });
+    return;
+  }
+  // a original e a mais adiantada no processo
+  let copia = chave;
+  if ((ETAPA[c.status] ?? 0) > (ETAPA[o.status] ?? 0)) [copia, origChave] = [origChave, chave];
+  await patchCand(`chave_unica=eq.${encodeURIComponent(copia)}`, { repetida_de: origChave, repetida_origem: "manual", possivel_repetida_de: null });
+  await patchCand(`repetida_de=eq.${encodeURIComponent(copia)}`, { repetida_de: origChave });
+  await patchCand(`chave_unica=eq.${encodeURIComponent(origChave)}`, { possivel_repetida_de: null });
+  await tg("answerCallbackQuery", { callback_query_id: cq.id, text: "🔁 Juntada com a outra (conta uma vez só)." });
+  if (copia === chave) await tg("deleteMessage", { chat_id: cq.message.chat.id, message_id: cq.message.message_id });
+  else await semBotoesRepetida(cq);
+}
+
 async function botao(cq: any) {
   const dono = String(cq.from?.id) === CHAT && [CHAT, GRUPO].includes(String(cq.message?.chat?.id));
   const dados = String(cq.data ?? "");
   if (dono && (dados.startsWith("eml:") || dados.startsWith("emli:"))) return await botaoEmail(cq, dados);
+  if (dono && (dados.startsWith("rep:") || dados.startsWith("nrep:"))) return await botaoRepetida(cq, dados);
   // "elim:" = confirmar a eliminacao feita pela maquina (vaga sai da revisao e nao entra em nenhuma conta)
   let acao = dados.startsWith("insc:") ? "insc" : dados.startsWith("desc:") ? "desc" : dados.startsWith("elim:") ? "elim" : "";
-  const chave = acao ? dados.slice(5) : "";
+  let chave = acao ? dados.slice(5) : "";
   if (!dono || !chave) {
     await tg("answerCallbackQuery", { callback_query_id: cq.id, text: "Ação não permitida." });
     return;
@@ -179,7 +233,12 @@ async function botao(cq: any) {
     await tg("deleteMessage", { chat_id: cq.message.chat.id, message_id: cq.message.message_id });
     return;
   }
-  const c = await um(`garimpo_candidaturas?chave_unica=eq.${encodeURIComponent(chave)}&select=status,data_inscricao,inscrito_por`);
+  let c = await um(`garimpo_candidaturas?chave_unica=eq.${encodeURIComponent(chave)}&select=status,data_inscricao,inscrito_por,repetida_de`);
+  // vaga repetida de outra plataforma: a acao vale para a original
+  if (c?.repetida_de) {
+    chave = c.repetida_de;
+    c = await um(`garimpo_candidaturas?chave_unica=eq.${encodeURIComponent(chave)}&select=status,data_inscricao,inscrito_por,repetida_de`);
+  }
   if (!c) {
     await tg("answerCallbackQuery", { callback_query_id: cq.id, text: "Vaga não encontrada no painel." });
     return;
@@ -209,6 +268,8 @@ async function botao(cq: any) {
     : "🗑 Vaga descartada (veja em Descartadas no painel).";
   await tg("answerCallbackQuery", { callback_query_id: cq.id, text: texto });
   await limpar(chave, final);
+  // tocou na mensagem da copia: ela tambem sai do grupo
+  if (chave !== dados.slice(5)) await tg("deleteMessage", { chat_id: cq.message.chat.id, message_id: cq.message.message_id });
 }
 
 Deno.serve(async (req) => {
