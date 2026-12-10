@@ -60,7 +60,8 @@ def enviar(texto, botoes=None, silencioso=False, topico="robos"):
     if botoes:  # (texto, url) abre link; (texto, None, dados) e botao de acao
         links = [{"text": b[0], "url": b[1]} for b in botoes if b[1]]
         acoes = [{"text": b[0], "callback_data": b[2]} for b in botoes if not b[1]]
-        corpo["reply_markup"] = {"inline_keyboard": [linha for linha in (links, acoes) if linha]}
+        linhas = [links] + ([acoes] if len(acoes) <= 2 else [acoes[i:i + 2] for i in range(0, len(acoes), 2)])
+        corpo["reply_markup"] = {"inline_keyboard": [linha for linha in linhas if linha]}
     r = requests.post(f"https://api.telegram.org/bot{token}/sendMessage", timeout=30, json=corpo)
     if not r.ok:
         # nunca imprime o token: so o status e a descricao do Telegram
@@ -106,12 +107,19 @@ def montar(v):
             linhas.append(f"<b>Motivo:</b> {e(motivo)[:300]}")
     if quando(v):
         linhas.append(f"<i>{quando(v)}</i>")
+    p = v.get("possivel")
+    if p:
+        st = {"nova": "para avaliar", "descartada": "descartada", "eliminada": "eliminada"}.get(p.get("status"), "você já se inscreveu")
+        linhas.append(f"⚠️ <b>Possível repetida</b> de: {e(p.get('titulo'))} · {e(p.get('empresa'))} "
+                      f"({NOME_PLATAFORMA.get(p.get('plataforma'), '')}, {st})")
     chave = v.get("chave_unica") or "teste"
     nome = NOME_PLATAFORMA.get(v.get("plataforma") or "gupy", "site")
     # vaga eliminada pela maquina: "Eliminar" confirma a eliminacao (nao conta em nada), nao e um descarte
     fim = ("⛔ Eliminar", None, f"elim:{chave}") if rec == "eliminado" else ("🗑 Descartar", None, f"desc:{chave}")
     botoes = (([(f"Ver na {nome}", v["link"])] if v.get("link") else [])
               + [("✅ Inscrito", None, f"insc:{chave}"), fim])
+    if p:   # possivel repetida: voce confirma ou dispensa
+        botoes += [("🔁 É a mesma", None, f"rep:{chave}"), ("Não é", None, f"nrep:{chave}")]
     return "\n".join(linhas), botoes
 
 
@@ -127,18 +135,36 @@ def guardar_mensagens(enviadas):
         print(f"Aviso no Telegram: nao consegui guardar os numeros das mensagens ({e})")
 
 
-def descartadas(chaves):
-    """Chaves das vagas que voce descartou ou eliminou no painel (se der erro, nenhuma)."""
+def situacao(chaves):
+    """-> (fora, possiveis): chaves que nao devem ser avisadas (descartadas, eliminadas ou repetidas de outra
+    vaga) e {chave: vaga original sugerida} para as possiveis repetidas. Se der erro, nada."""
     if not chaves:
-        return set()
+        return set(), {}
     try:
         from banco import Supabase, filtro_em
-        linhas = Supabase().selecionar("garimpo_candidaturas", "chave_unica",
-                                       filtros={"chave_unica": filtro_em(list(chaves)), "status": "in.(descartada,eliminada)"})
-        return {l["chave_unica"] for l in linhas}
+        banco = Supabase()
+        linhas = banco.selecionar("garimpo_candidaturas", "chave_unica,status,repetida_de,possivel_repetida_de",
+                                  filtros={"chave_unica": filtro_em(list(chaves))})
+        fora = {l["chave_unica"] for l in linhas if l["status"] in ("descartada", "eliminada") or l.get("repetida_de")}
+        sug = {l["chave_unica"]: l["possivel_repetida_de"] for l in linhas
+               if l.get("possivel_repetida_de") and l["possivel_repetida_de"] != "-"}
+        possiveis = {}
+        if sug:
+            orig = {o["chave_unica"]: o for o in banco.selecionar("garimpo_vagas", "chave_unica,plataforma,titulo,empresa",
+                                                                 filtros={"chave_unica": filtro_em(list(set(sug.values())))})}
+            st = {c["chave_unica"]: c["status"] for c in banco.selecionar("garimpo_candidaturas", "chave_unica,status",
+                                                                         filtros={"chave_unica": filtro_em(list(set(sug.values())))})}
+            for k, o in sug.items():
+                if o in orig:
+                    possiveis[k] = {**orig[o], "status": st.get(o)}
+        return fora, possiveis
     except Exception as e:
-        print(f"Aviso no Telegram: nao consegui checar descartadas ({e})")
-        return set()
+        print(f"Aviso no Telegram: nao consegui checar descartadas/repetidas ({e})")
+        return set(), {}
+
+
+def descartadas(chaves):
+    return situacao(chaves)[0]
 
 
 def avisar_novas(vagas):
@@ -148,8 +174,8 @@ def avisar_novas(vagas):
         print("Aviso no Telegram: nao configurado (sem TELEGRAM_TOKEN).")
         return
     novas = [v for v in vagas if v.get("match_recomendacao") not in NAO_AVISAR and not v.get("encerrada_na_plataforma")]
-    fora = descartadas({v.get("chave_unica") for v in novas} - {None})
-    novas = [v for v in novas if v.get("chave_unica") not in fora]
+    fora, possiveis = situacao({v.get("chave_unica") for v in novas} - {None})
+    novas = [{**v, "possivel": possiveis.get(v.get("chave_unica"))} for v in novas if v.get("chave_unica") not in fora]
     if not novas:
         print("Aviso no Telegram: nenhuma vaga nova para avisar.")
         return

@@ -101,7 +101,7 @@ def ler_banco():
     vagas = b.selecionar("garimpo_vagas", "chave_unica,plataforma,titulo,empresa,cidade,estado,modalidade,link,"
                          "nota_match,match_recomendacao,encerrada_na_plataforma,primeiro_visto_em,publicado_em")
     cand = {c["chave_unica"]: c for c in b.selecionar("garimpo_candidaturas",
-                                                      "chave_unica,status,data_inscricao,atualizado_em")}
+                                                      "chave_unica,status,data_inscricao,atualizado_em,repetida_de")}
     hist = b.selecionar("garimpo_historico", "chave_unica,status_anterior,status_novo,alterado_em",
                         filtros={"status_novo": "in.(" + ",".join(STATUS) + ")"})
     return vagas, cand, hist
@@ -116,6 +116,10 @@ def calcular(vagas, cand, hist, agora=None):
 
     # mesma regra do painel: eliminada pela maquina que voce nao aceitou fica fora de todas as contas
     st = lambda v: cand.get(v["chave_unica"], {}).get("status", "nova")
+    # repetidas de outra plataforma nao contam (a original ja conta)
+    repetidas = {k for k, c in cand.items() if c.get("repetida_de")}
+    cand = {k: c for k, c in cand.items() if k not in repetidas}
+    vagas = [v for v in vagas if v["chave_unica"] not in repetidas]
     vagas = [v for v in vagas if not (st(v) == "eliminada" or (st(v) == "nova" and v.get("match_recomendacao") == "eliminado"))]
     por_chave = {v["chave_unica"]: v for v in vagas}
     novas = [v for v in vagas if na(data_vista(v), ini, fim)]

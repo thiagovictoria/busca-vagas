@@ -1,0 +1,32 @@
+name: Vagas repetidas · Conferir todo o banco
+
+# Junta vagas repetidas entre plataformas em todo o banco (camadas 1 e 2 de robo/repetidas.py).
+# As coletas ja fazem isso sozinhas para as vagas novas (match.py). Rodar a mao: Actions > este workflow
+# > Run workflow (deixe "previa" marcado para so ver o que faria, sem gravar).
+on:
+  workflow_dispatch:
+    inputs:
+      previa:
+        description: 'Previa: so mostra o resultado (nao grava)'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  repetidas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SUPABASE_URL: https://mjayohnvehotudjdmbwt.supabase.co
+      SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Conferir repetidas
+        working-directory: robo
+        run: python repetidas.py --tudo ${{ inputs.previa && '--previa' || '' }}

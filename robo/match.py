@@ -290,6 +290,13 @@ def main():
     versao = versao_perfil(perfil, numero)
     banco = Supabase()
 
+    # Antes de gastar IA: junta as repetidas entre plataformas (a copia herda a nota da original)
+    try:
+        from repetidas import marcar
+        marcar(banco)
+    except Exception as e:
+        print(f"Conferencia de repetidas falhou (segue sem ela): {e}", flush=True)
+
     # So vagas nunca avaliadas (cada vaga e avaliada uma unica vez)
     vagas = banco.selecionar("garimpo_vagas", COLUNAS, filtros={"match_avaliado_em": "is.null",
                                                          "plataforma": f"eq.{opcoes.plataforma}"},
