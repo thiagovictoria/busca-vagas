@@ -3,7 +3,7 @@
 -- repetida_origem: 'auto' (robo) ou 'manual' (voce, no painel/Telegram).
 -- possivel_repetida_de: sugestao para voce confirmar ("É a mesma") ou dispensar ("Não é" = '-').
 alter table public.garimpo_candidaturas
-  add column if not exists repetida_de text references public.garimpo_vagas(chave_unica) on delete set null,
+  add column if not exists repetida_de text,   -- sem chave estrangeira: uma 2a ligacao com garimpo_vagas quebra o painel (embed ambiguo)
   add column if not exists repetida_origem text,
   add column if not exists possivel_repetida_de text;
 create index if not exists candidaturas_repetida_de on public.garimpo_candidaturas (repetida_de);
