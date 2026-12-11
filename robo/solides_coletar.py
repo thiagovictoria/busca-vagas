@@ -28,6 +28,7 @@ import requests
 from alertas import alertar, resolver
 from banco import Supabase, filtro_em
 from coletar_vagas import BRT, CIDADES_ALVO, CIDADES_PERMITIDAS, TERMOS, cargo_fora_do_perfil, separar_porta1, normalizar
+from termos import termos_do_titulo
 
 URL = "https://mcp.solides.com.br/ats/candidate"
 CIDADES = [f"{c[0]} - {c[1]}" for c in CIDADES_ALVO]
@@ -233,8 +234,10 @@ def main():
     for i in range(0, len(chaves), 150):
         ja |= {x["chave_unica"] for x in banco.selecionar("garimpo_vagas", "chave_unica",
                                                           filtros={"chave_unica": filtro_em(chaves[i:i + 150])})}
+    # peneira da lista unica (robo/termos.py): a vaga nova so entra se o titulo tiver um termo de interesse
+    sem_termo = [k for k, v in vagas.items() if f"solides:{k}" not in ja and not termos_do_titulo(v.get("titulo") or "")]
     novas = [para_linha(v, termos_de[k], consultas_de[k], agora_utc, ciclo)
-             for k, v in vagas.items() if f"solides:{k}" not in ja]
+             for k, v in vagas.items() if f"solides:{k}" not in ja and k not in sem_termo]
     novas, porta1 = separar_porta1(novas)   # porta 1: cargo fora do perfil / local fora nao sao gravados
 
     for linha in novas:   # descricao completa so para as aprovadas (a IA precisa dela)
@@ -283,7 +286,7 @@ def main():
         "novas_aprovadas": len(aprovadas),
         "encerradas_detectadas": encerradas,
         "novas_chaves": [l["chave_unica"] for l in aprovadas],
-        "rastreio": {"porta1_nao_gravadas": porta1, "publicadas_fim_de_semana": len(fds), "falhas": falhas[:20], "carga_do_dia": op.dia},
+        "rastreio": {"porta1_nao_gravadas": porta1, "publicadas_fim_de_semana": len(fds), "sem_termo_no_titulo": len(sem_termo), "falhas": falhas[:20], "carga_do_dia": op.dia},
     }
     banco.upsert("solides_execucoes", [relatorio], conflito="ciclo")
 

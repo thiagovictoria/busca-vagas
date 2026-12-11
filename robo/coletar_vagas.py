@@ -60,19 +60,8 @@ HORA_VARREDURA = 21
 PAUSA_ENTRE_CHAMADAS = 1.5
 PAUSA_APOS_ERRO = 30
 
-TERMOS = [
-    "economista",
-    "analista de dados",
-    "analista de BI",
-    "business intelligence",
-    "analista financeiro",
-    "FP&A",
-    "planejamento financeiro",
-    "inteligência econômica",
-    "analista econômico",
-    "analista comercial",
-    "inteligência comercial",
-]
+# Termos: LISTA UNICA em robo/termos.py (busca = o que se digita na busca; titulo = peneira no titulo)
+from termos import TERMOS_BUSCA as TERMOS, termos_do_titulo  # noqa: E402
 
 # Cidades aceitas (TODAS as plataformas usam esta lista). Para incluir outra cidade: 1 linha aqui
 # + a linha "Locais e modelo" do perfil/perfil.md. (cidade, UF, estado, nome sem acento/minusculo)
@@ -396,7 +385,7 @@ def main():
     ]
 
     cont = {"posterior": 0, "local": 0, "aprovadas": 0, "novas": 0, "novas_aprovadas": 0,
-            "tarde": 0, "varredura_novas": 0, "encerradas": 0, "fim_de_semana": 0}
+            "tarde": 0, "varredura_novas": 0, "encerradas": 0, "fim_de_semana": 0, "sem_termo_no_titulo": 0}
     aprov_consulta = {c["tag"]: 0 for c in CONSULTAS}
     aprov_termo = {t: 0 for t in TERMOS}
     novas_vagas = []        # registros completos (inserir)
@@ -419,6 +408,10 @@ def main():
             continue
         if publicado is not None and publicado.astimezone(BRT).weekday() >= 5:
             cont["fim_de_semana"] += 1  # publicada no sabado/domingo: ENTRA (so contada no rastreio)
+        # peneira da lista unica (robo/termos.py): a vaga nova so entra se o titulo tiver um termo de interesse
+        if chave not in banco_vagas and not termos_do_titulo(v.get("name") or ""):
+            cont["sem_termo_no_titulo"] += 1
+            continue
         cargo = cargo_fora_do_perfil(v.get("name") or "")
         local_fora = modalidade != "remote" and normalizar(cidade) not in CIDADES_PERMITIDAS
         if (cargo or local_fora) and chave not in banco_vagas:
@@ -593,6 +586,7 @@ def main():
     }
     rastreio["porta1_nao_gravadas"] = resumo_porta1(cortadas_porta1)
     rastreio["publicadas_fim_de_semana"] = cont["fim_de_semana"]
+    rastreio["sem_termo_no_titulo"] = cont["sem_termo_no_titulo"]
     registro_execucao = {
         "ciclo_utc": ciclo.isoformat(),
         "busca_inicio_utc": inicio_busca.isoformat(),

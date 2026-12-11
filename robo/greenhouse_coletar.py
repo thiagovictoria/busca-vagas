@@ -50,11 +50,7 @@ EMPRESAS = [
 ]
 HOSTS = ("https://boards-api.greenhouse.io", "https://boards-api.eu.greenhouse.io")
 
-TERMOS_GH = sorted({normalizar(t) for t in TERMOS} | {
-    "economist", "economic", "economi", "data analyst", "analista de dados", "dados", "data ",
-    "analytics", "bi analyst", "power bi", "inteligencia", "intelligence", "financial analyst",
-    "financial planning", "fp&a", "financeiro", "planejamento", "planning", "pricing",
-})
+from termos import TERMOS_TITULO as TERMOS_GH, termos_do_titulo  # noqa: E402  (lista unica em robo/termos.py)
 CIDADES = {c[3]: (c[0], c[1]) for c in CIDADES_ALVO}   # lista unica em coletar_vagas.py
 CAPITAIS = {"rio de janeiro", "curitiba", "belo horizonte"}
 EXTERIOR = re.compile(r"united states|\bus\b|\busa\b|canada|mexico|ireland|united kingdom|\buk\b|europe|"
@@ -99,11 +95,6 @@ def publicado(j):
         return datetime.fromisoformat(j.get("first_published") or j["updated_at"]).astimezone(timezone.utc)
     except (KeyError, ValueError):
         return None
-
-
-def termos_do_titulo(titulo):
-    t = " " + normalizar(titulo) + " "
-    return {x.strip() for x in TERMOS_GH if x in t}
 
 
 def classificar_local(local, titulo):
