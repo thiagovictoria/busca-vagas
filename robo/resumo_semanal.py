@@ -328,7 +328,16 @@ def main():
     if previa:
         return montar_e_enviar(True)
     try:
-        return montar_e_enviar(False)
+        r = montar_e_enviar(False)
+        # registra o envio (a conferencia das 12h de segunda avisa no Telegram se isso nao aparecer)
+        try:
+            from datetime import datetime, timezone
+            from banco import Supabase
+            Supabase().upsert("sistema_estado", [{"chave": "resumo_semanal_ultimo_ok",
+                                                   "valor": datetime.now(timezone.utc).isoformat()}], conflito="chave")
+        except Exception as e:
+            print(f"Nao consegui registrar o envio do resumo: {e}")
+        return r
     except Exception as e:
         telegram(f"⚠️ <b>Resumo semanal NÃO enviado</b>\n{html.escape(str(e)[:300])}")
         raise
