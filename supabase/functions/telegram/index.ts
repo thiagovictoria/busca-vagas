@@ -48,7 +48,7 @@ async function um(caminho: string) {
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 // Apaga (ou, se tiver mais de 48h, edita) a mensagem da vaga e esquece o registro.
-async function limpar(chave: string, final = "") {   // final: "descartada" | "eliminada" | "" (inscrita)
+async function limpar(chave: string, final = "") {   // final: "descartada" | "eliminada" | "repetida" | "" (inscrita)
   const aviso = await um(`telegram_mensagens?chave_unica=eq.${encodeURIComponent(chave)}&select=chat_id,message_id`);
   if (!aviso) return;
   const apagou = await tg("deleteMessage", { chat_id: aviso.chat_id, message_id: aviso.message_id });
@@ -61,7 +61,7 @@ async function limpar(chave: string, final = "") {   // final: "descartada" | "e
       chat_id: aviso.chat_id,
       message_id: aviso.message_id,
       parse_mode: "HTML",
-      text: `${final === "eliminada" ? "⛔ <b>Eliminada</b>" : final === "descartada" ? "🗑 <b>Descartada</b>" : "✅ <b>Inscrito</b>"} em ${quando}\n${esc(v?.titulo ?? "")}\n${esc(v?.empresa ?? "")}`,
+      text: `${final === "repetida" ? "🔁 <b>Juntada com outra vaga</b>" : final === "eliminada" ? "⛔ <b>Eliminada</b>" : final === "descartada" ? "🗑 <b>Descartada</b>" : "✅ <b>Inscrito</b>"} em ${quando}\n${esc(v?.titulo ?? "")}\n${esc(v?.empresa ?? "")}`,
       reply_markup: { inline_keyboard: [] },
     });
   }
@@ -303,8 +303,25 @@ async function atender(req: Request): Promise<Response> {
   // 2) Aviso do banco: vaga inscrita ou descartada pelo site.
   //    So age se o banco confirmar que a vaga saiu de "para avaliar" (chamada sem efeito caso contrario).
   if (corpo.tipo === "limpar" && typeof corpo.chave_unica === "string") {
-    const c = await um(`garimpo_candidaturas?chave_unica=eq.${encodeURIComponent(corpo.chave_unica)}&select=status`);
-    if (c && !PARA_AVALIAR.includes(c.status)) await limpar(corpo.chave_unica, ["descartada", "eliminada"].includes(c.status) ? c.status : "");
+    const c = await um(`garimpo_candidaturas?chave_unica=eq.${encodeURIComponent(corpo.chave_unica)}&select=status,repetida_de`);
+    // juntada como repetida (no painel ou no Telegram): a mensagem da copia sai do grupo
+    if (c?.repetida_de) await limpar(corpo.chave_unica, "repetida");
+    else if (c && !PARA_AVALIAR.includes(c.status)) await limpar(corpo.chave_unica, ["descartada", "eliminada"].includes(c.status) ? c.status : "");
+    return new Response("ok");
+  }
+
+  // "Não é" no painel: tira os botoes de repetida da mensagem (o resto fica)
+  if (corpo.tipo === "sem_repetida" && typeof corpo.chave_unica === "string") {
+    const chave = corpo.chave_unica;
+    const aviso = await um(`telegram_mensagens?chave_unica=eq.${encodeURIComponent(chave)}&select=chat_id,message_id`);
+    const v = await um(`garimpo_vagas?chave_unica=eq.${encodeURIComponent(chave)}&select=link,match_recomendacao`);
+    if (aviso) {
+      const fim = v?.match_recomendacao === "eliminado"
+        ? { text: "⛔ Eliminar", callback_data: `elim:${chave}` } : { text: "🗑 Descartar", callback_data: `desc:${chave}` };
+      const teclado = [...(v?.link ? [[{ text: "Ver vaga", url: v.link }]] : []),
+        [{ text: "✅ Inscrito", callback_data: `insc:${chave}` }, fim]];
+      await tg("editMessageReplyMarkup", { chat_id: aviso.chat_id, message_id: aviso.message_id, reply_markup: { inline_keyboard: teclado } });
+    }
     return new Response("ok");
   }
 
