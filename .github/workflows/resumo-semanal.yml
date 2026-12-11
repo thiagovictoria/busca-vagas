@@ -4,9 +4,9 @@ name: E-mail · Resumo semanal
 # So le o banco. O e-mail sai pelo Resend (secrets RESEND_API_KEY e RESUMO_EMAIL).
 # Avisa no Telegram se foi enviado ou nao (a previa nao avisa).
 # Rodar a mao: Actions > "E-mail · Resumo semanal" > Run workflow (marque "so_previa" para nao enviar).
+# Agendamento: pelo despertador do Supabase (pg_cron "disparar-resumo", seg 07:47), com repescagem
+# as 07:53 e conferencia as 12h (avisa no Telegram se nao foi enviado).
 on:
-  schedule:
-    - cron: "47 10 * * 1"   # 10:47 UTC = 07:47 em Brasilia, toda segunda
   workflow_dispatch:
     inputs:
       so_previa:

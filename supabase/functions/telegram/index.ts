@@ -87,6 +87,27 @@ async function resolver(tipo: string, texto: string) {
 }
 
 // Vigia (chamado pelo pg_cron a cada 15 min): a coleta rodou? o LinkedIn atualizou?
+async function conferirTarefas() {
+  const brt = new Date(Date.now() - 3 * 3600e3);              // Brasilia = UTC-3
+  const hoje = brt.toISOString().slice(0, 10);
+  const feito: string[] = [];
+  if (brt.getUTCDay() === 1) {
+    const r = await um("sistema_estado?chave=eq.resumo_semanal_ultimo_ok&select=valor");
+    const ok = r && new Date(new Date(r.valor).getTime() - 3 * 3600e3).toISOString().slice(0, 10) === hoje;
+    if (!ok) await alertar("resumo_nao_rodou", "⚠️ O resumo semanal de hoje não foi enviado (o robô não rodou ou falhou antes de avisar).\n" +
+      "Rodar à mão: GitHub > Actions > \"E-mail · Resumo semanal\" > Run workflow.", 20);
+    feito.push(`resumo:${ok ? "ok" : "alerta"}`);
+  }
+  if (brt.getUTCDate() === 1) {
+    const e = await um("empresas_execucoes?select=executado_em,terminado_em,sucesso&order=executado_em.desc&limit=1");
+    const ok = e && e.terminado_em && new Date(new Date(e.executado_em).getTime() - 3 * 3600e3).toISOString().slice(0, 10) === hoje;
+    if (!ok) await alertar("empresas_nao_rodou", "⚠️ A atualização mensal das listas de empresas não terminou hoje (não rodou ou parou no meio).\n" +
+      "Rodar à mão: GitHub > Actions > \"Empresas · Atualizar listas\" > Run workflow.", 20);
+    feito.push(`empresas:${ok ? "ok" : "alerta"}`);
+  }
+  return feito.join(" ") || "nada hoje";
+}
+
 async function vigia() {
   const brt = new Date(Date.now() - 3 * 3600e3);              // Brasilia = UTC-3
   const dia = brt.getUTCDay(), min = brt.getUTCHours() * 60 + brt.getUTCMinutes();
@@ -327,6 +348,10 @@ async function atender(req: Request): Promise<Response> {
 
   // 3) Vigia do pg_cron
   if (corpo.tipo === "vigia") return new Response(await vigia());
+
+  // 4) Conferencia diaria (12h de Brasilia) das tarefas que nao sao coleta:
+  //    resumo semanal (segunda) e atualizacao das listas de empresas (dia 1). Avisa se nao rodaram.
+  if (corpo.tipo === "tarefas") return new Response(await conferirTarefas());
 
   return new Response("nada a fazer", { status: 400 });
 }

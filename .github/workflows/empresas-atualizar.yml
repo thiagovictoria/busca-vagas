@@ -3,9 +3,9 @@ name: Empresas · Atualizar listas (Greenhouse, Ashby, Lever)
 # Todo dia 1, ~06:13 de Brasilia: checa as empresas da tabela garimpo_empresas e inclui sozinho empresas novas
 # com vagas que passariam no garimpo. Avisa no Telegram o inicio e o fim. Nunca tira empresa da lista.
 # Rodar a mao: Actions > este workflow > Run workflow (marque "previa" para so ver, sem gravar nem avisar).
+# Agendamento: pelo despertador do Supabase (pg_cron "disparar-empresas", dia 1 06:13), com repescagem
+# as 06:19 e conferencia as 12h (avisa no Telegram se nao terminou).
 on:
-  schedule:
-    - cron: "13 9 1 * *"   # 09:13 UTC = 06:13 em Brasilia, dia 1 de cada mes
   workflow_dispatch:
     inputs:
       previa:
