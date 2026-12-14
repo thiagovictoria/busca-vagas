@@ -1,0 +1,30 @@
+name: Vagas · Analisar termo no banco (somente leitura)
+
+# Lista as vagas do banco cujo titulo contem um termo, para avaliar antes de incluir na CARGO_FORA. Nao grava nada.
+on:
+  workflow_dispatch:
+    inputs:
+      termo:
+        description: 'Termo (sem acento, palavra inteira)'
+        required: true
+        default: 'tecnico'
+
+permissions:
+  contents: read
+
+jobs:
+  analisar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SUPABASE_URL: https://mjayohnvehotudjdmbwt.supabase.co
+      SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Analisar termo
+        working-directory: robo
+        run: python analisar_termo.py "${{ inputs.termo }}"
