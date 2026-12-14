@@ -104,7 +104,8 @@ CARGO_FORA = ["lead", "tech lead", "qa", "arquiteto", "arquiteta", "arquiteto(a)
               # "coordenador de dados" e "analista financeiro" continuam passando)
               "supervisor administrativo", "supervisora administrativa", "supervisor(a) administrativo",
               "supervisor(a) administrativo(a)", "coordenador financeiro", "coordenadora financeira",
-              "coordenador(a) financeiro", "coordenador(a) financeiro(a)"]
+              "coordenador(a) financeiro", "coordenador(a) financeiro(a)",
+              "tecnico de planejamento", "tecnico planejamento", "tecnico de manutencao"]
 _CARGO_FORA_RE = [(t, re.compile(r"(?<![a-z0-9])" + re.escape(t) + r"(?![a-z0-9])")) for t in
                   sorted(CARGO_FORA, key=len, reverse=True)]
 
