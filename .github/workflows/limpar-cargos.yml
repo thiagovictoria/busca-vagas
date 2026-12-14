@@ -1,12 +1,13 @@
 name: Vagas · Reaplicar filtro de cargo no banco
 
-# Reaplica a lista "Cargo fora do perfil" nas vagas ainda nao decididas no painel (robo/limpar_cargos.py).
+# Tira do banco as vagas ainda nao decididas cujo titulo bate com a lista "Cargo fora do perfil" (robo/limpar_cargos.py),
+# como se o termo ja existisse quando foram coletadas.
 # Rodar a mao: Actions > este workflow > Run workflow (deixe "previa" marcado para so ver o que sairia).
 on:
   workflow_dispatch:
     inputs:
       previa:
-        description: 'Previa: so lista o que sairia (nao grava)'
+        description: 'Previa: so lista o que sairia (nao apaga)'
         type: boolean
         default: true
 

@@ -97,7 +97,14 @@ CARGO_FORA = ["lead", "tech lead", "qa", "arquiteto", "arquiteta", "arquiteto(a)
               # ciencia de dados
               "cientista de dados", "data scientist",
               # banco de dados / DBA (infraestrutura, fora do perfil)
-              "banco de dados", "bancos de dados", "dba", "database administrator"]
+              "banco de dados", "bancos de dados", "dba", "database administrator",
+              # infraestrutura / manutencao (so os cargos; "manutencao" sozinho cortaria vagas de dados)
+              "data center", "datacenter", "controle de manutencao",
+              # supervisao administrativa e coordenacao financeira (so esses cargos; "supervisor de BI",
+              # "coordenador de dados" e "analista financeiro" continuam passando)
+              "supervisor administrativo", "supervisora administrativa", "supervisor(a) administrativo",
+              "supervisor(a) administrativo(a)", "coordenador financeiro", "coordenadora financeira",
+              "coordenador(a) financeiro", "coordenador(a) financeiro(a)"]
 _CARGO_FORA_RE = [(t, re.compile(r"(?<![a-z0-9])" + re.escape(t) + r"(?![a-z0-9])")) for t in
                   sorted(CARGO_FORA, key=len, reverse=True)]
 
