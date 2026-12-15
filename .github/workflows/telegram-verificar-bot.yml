@@ -1,0 +1,30 @@
+name: Telegram · Verificar permissoes do bot no grupo (somente leitura)
+
+# Mostra se o bot e administrador do grupo e se tem o direito de apagar mensagens. Nao envia nem apaga nada.
+on:
+  workflow_dispatch:
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Consultar o Telegram
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          GRUPO: "-1005893270047"
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request
+          tok, grupo = os.environ["TELEGRAM_TOKEN"], os.environ["GRUPO"]
+          def tg(m, **k):
+              req = urllib.request.Request(f"https://api.telegram.org/bot{tok}/{m}", json.dumps(k).encode(), {"content-type": "application/json"})
+              try: return json.load(urllib.request.urlopen(req))
+              except Exception as e: return {"ok": False, "erro": str(e)[:120]}
+          eu = tg("getMe"); print("bot:", eu.get("result", {}).get("username"))
+          m = tg("getChatMember", chat_id=grupo, user_id=eu["result"]["id"])
+          r = m.get("result", {})
+          print("status no grupo:", r.get("status"), "| pode apagar mensagens:", r.get("can_delete_messages"), "| ok:", m.get("ok"), m.get("description", m.get("erro", "")))
+          c = tg("getChat", chat_id=grupo).get("result", {})
+          print("grupo:", c.get("title"), "| tipo:", c.get("type"), "| topicos:", c.get("is_forum"))
+          PY
