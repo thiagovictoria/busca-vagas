@@ -12,6 +12,7 @@ Variaveis de ambiente:
 """
 
 import os
+import time
 from datetime import datetime, timedelta, timezone
 
 import requests
@@ -144,6 +145,29 @@ def linha_para_execucao(linha):
 # ==========================================
 # CLIENTE SUPABASE (PostgREST)
 # ==========================================
+class SessaoComRetentativa(requests.Session):
+    """requests.Session que tenta de novo quando o Supabase demora ou cai por um instante
+    (timeout, conexao cortada, HTTP 429/502/503/504). 3 tentativas, esperando 5 s e 20 s.
+    Seguro para as chamadas do robo: gravacoes sao upsert (mesma chave), apagar/atualizar repetem o mesmo filtro."""
+    TENTATIVAS, ESPERAS, STATUS = 3, (5, 20), (429, 502, 503, 504)
+
+    def request(self, method, url, **kw):
+        for n in range(1, self.TENTATIVAS + 1):
+            try:
+                resp = super().request(method, url, **kw)
+                if resp.status_code not in self.STATUS or n == self.TENTATIVAS:
+                    return resp
+                motivo = f"HTTP {resp.status_code}"
+            except (requests.Timeout, requests.ConnectionError) as e:
+                if n == self.TENTATIVAS:
+                    raise
+                motivo = type(e).__name__
+            espera = self.ESPERAS[n - 1]
+            print(f"Aviso Supabase: {method} {url.split('?')[0].rsplit('/', 1)[-1]} falhou ({motivo}); "
+                  f"tentativa {n + 1} de {self.TENTATIVAS} em {espera} s", flush=True)
+            time.sleep(espera)
+
+
 class Supabase:
     def __init__(self, url=None, chave=None):
         url = url or os.environ.get("SUPABASE_URL")
@@ -151,7 +175,7 @@ class Supabase:
         if not url or not chave:
             raise SystemExit("Faltam as variaveis SUPABASE_URL e/ou SUPABASE_SECRET_KEY.")
         self.base = url.rstrip("/") + "/rest/v1"
-        self.sessao = requests.Session()
+        self.sessao = SessaoComRetentativa()
         self.sessao.headers.update({"apikey": chave, "Content-Type": "application/json"})
         if chave.startswith("eyJ"):  # chave antiga (service_role em formato JWT)
             self.sessao.headers["Authorization"] = f"Bearer {chave}"
