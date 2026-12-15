@@ -110,7 +110,9 @@ CARGO_FORA = ["lead", "tech lead", "qa", "arquiteto", "arquiteta", "arquiteto(a)
               "planejamento de obras", "coordenador de obras", "coordenadora de obras", "engenharia civil",
               # desenvolvimento de software ("software" sozinho continua passando: pode citar dados no titulo)
               "software engineer", "engenheiro de software", "engenheira de software",
-              "desenvolvedor de software", "desenvolvedora de software"]
+              "desenvolvedor de software", "desenvolvedora de software",
+              # supervisao de operacoes / logistica / seguranca ("supervisor" sozinho continua passando: supervisor de BI/dados)
+              "supervisor de operacoes", "operacoes logisticas", "supervisor de logistica", "supervisor de seguranca"]
 _CARGO_FORA_RE = [(t, re.compile(r"(?<![a-z0-9])" + re.escape(t) + r"(?![a-z0-9])")) for t in
                   sorted(CARGO_FORA, key=len, reverse=True)]
 
