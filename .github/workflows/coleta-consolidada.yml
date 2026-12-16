@@ -1,0 +1,273 @@
+name: Coleta · Todas as plataformas (consolidado)
+
+# Substitui os antigos gupy-coleta.yml, solides-coleta.yml, greenhouse-coleta.yml, ashby-coleta.yml,
+# lever-coleta.yml, indeed-coleta.yml e firjan-coleta.yml: um unico job com uma etapa por plataforma,
+# em vez de 7 workflows/jobs separados. Motivo: cada job do GitHub Actions e cobrado com minimo de
+# 1 minuto mesmo quando roda poucos segundos, e o monitor de falhas disparava mais uma vez por
+# plataforma a cada ciclo - isso esgotou a cota mensal gratuita em 15/12/2026.
+#
+# Cada etapa de coleta usa continue-on-error: true, entao a falha de uma plataforma nunca impede
+# as demais de rodar (mesma garantia de isolamento que as travas por workflow davam antes).
+# O aviso de falha por plataforma continua indo pro Telegram, igual a antes.
+#
+# Disparo: despertador no Supabase (pg_cron), seg-sex 09:01 a 21:01 de Brasilia
+# (ver supabase/031_despertador_coleta_consolidada.sql).
+on:
+  workflow_dispatch:
+    inputs:
+      ciclo:
+        description: 'Ciclo em Brasilia (AAAA-MM-DD HH:00), usado pela Gupy. Vazio = hora atual'
+        required: false
+        default: ''
+      dia:
+        description: 'Carga de um dia (AAAA-MM-DD), usado pela Sólides. Vazio = coleta normal'
+        required: false
+        default: ''
+      horas:
+        description: 'Periodo manual em horas (ex.: 168 = 7 dias), usado por Greenhouse/Ashby/Lever/Indeed'
+        required: false
+        default: ''
+      forcar:
+        description: 'Rodar mesmo fora do horario ou se o ciclo ja foi gravado (todas as plataformas)'
+        type: boolean
+        default: false
+      varredura:
+        description: 'Forcar varredura completa (Gupy)'
+        type: boolean
+        default: false
+      previa:
+        description: 'Previa da Firjan - so le e mostra o resultado (nao grava, nao avisa, pula as demais)'
+        type: boolean
+        default: false
+
+concurrency:
+  group: coleta-consolidada
+  cancel-in-progress: false
+
+jobs:
+  coleta:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      SUPABASE_URL: https://mjayohnvehotudjdmbwt.supabase.co
+      SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+      TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt python-jobspy
+
+      # ========== Gupy ==========
+      - name: "Gupy: coletar vagas e gravar no Supabase"
+        id: gupy_coleta
+        if: always() && !inputs.previa
+        continue-on-error: true
+        env:
+          CICLO: ${{ inputs.ciclo }}
+          FORCAR: ${{ inputs.forcar }}
+          VARREDURA: ${{ inputs.varredura }}
+        run: |
+          args=()
+          if [ -n "$CICLO" ]; then args+=(--ciclo "$CICLO"); fi
+          if [ "$FORCAR" = "true" ]; then args+=(--forcar); fi
+          if [ "$VARREDURA" = "true" ]; then args+=(--varredura); fi
+          python robo/coletar_vagas.py "${args[@]}"
+      - name: "Gupy: match com IA"
+        if: always() && !inputs.previa
+        continue-on-error: true
+        run: python robo/match.py --plataforma gupy
+      - name: "Gupy: avisar vagas pendentes"
+        if: always() && !inputs.previa
+        continue-on-error: true
+        run: python robo/avisar.py --pendentes gupy
+      - name: "Gupy: avisar falha no Telegram"
+        if: steps.gupy_coleta.outcome == 'failure'
+        run: |
+          python robo/alertar_cli.py gupy_falhou "⚠️ Gupy: a coleta falhou. Veja em Actions > Coleta · Todas as plataformas."
+      - name: "Gupy: guardar arquivos de saida do ciclo"
+        if: always() && steps.gupy_coleta.outputs.rotulo != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: saida_${{ steps.gupy_coleta.outputs.rotulo }}
+          path: saida/*.json
+          retention-days: 30
+          if-no-files-found: ignore
+
+      # ========== Sólides ==========
+      - name: "Sólides: coletar vagas e gravar no Supabase"
+        id: solides_coleta
+        if: always() && !inputs.previa
+        continue-on-error: true
+        env:
+          DIA: ${{ inputs.dia }}
+          FORCAR: ${{ inputs.forcar }}
+        run: |
+          args=()
+          if [ -n "$DIA" ]; then args+=(--dia "$DIA"); fi
+          if [ "$FORCAR" = "true" ]; then args+=(--forcar); fi
+          python robo/solides_coletar.py "${args[@]}"
+      - name: "Sólides: match com IA"
+        if: always() && !inputs.previa
+        continue-on-error: true
+        run: python robo/match.py --plataforma solides
+      - name: "Sólides: avisar vagas pendentes"
+        if: always() && !inputs.previa
+        continue-on-error: true
+        run: python robo/avisar.py --pendentes solides
+      - name: "Sólides: avisar falha no Telegram"
+        if: steps.solides_coleta.outcome == 'failure'
+        run: |
+          python robo/alertar_cli.py solides_falhou "⚠️ Sólides: a coleta falhou. Veja em Actions > Coleta · Todas as plataformas."
+
+      # ========== Greenhouse ==========
+      - name: "Greenhouse: coletar vagas e gravar no Supabase"
+        id: greenhouse_coleta
+        if: always() && !inputs.previa
+        continue-on-error: true
+        env:
+          HORAS: ${{ inputs.horas }}
+          FORCAR: ${{ inputs.forcar }}
+        run: |
+          args=()
+          if [ -n "$HORAS" ]; then args+=(--horas "$HORAS"); fi
+          if [ "$FORCAR" = "true" ]; then args+=(--forcar); fi
+          python robo/greenhouse_coletar.py "${args[@]}"
+      - name: "Greenhouse: match com IA"
+        if: always() && !inputs.previa
+        continue-on-error: true
+        run: python robo/match.py --plataforma greenhouse
+      - name: "Greenhouse: avisar vagas pendentes"
+        if: always() && !inputs.previa
+        continue-on-error: true
+        run: python robo/avisar.py --pendentes greenhouse
+      - name: "Greenhouse: avisar falha no Telegram"
+        if: steps.greenhouse_coleta.outcome == 'failure'
+        run: |
+          python robo/alertar_cli.py greenhouse_falhou "⚠️ Greenhouse: a coleta falhou. Veja em Actions > Coleta · Todas as plataformas."
+
+      # ========== Ashby ==========
+      - name: "Ashby: coletar vagas e gravar no Supabase"
+        id: ashby_coleta
+        if: always() && !inputs.previa
+        continue-on-error: true
+        env:
+          HORAS: ${{ inputs.horas }}
+          FORCAR: ${{ inputs.forcar }}
+        run: |
+          args=()
+          if [ -n "$HORAS" ]; then args+=(--horas "$HORAS"); fi
+          if [ "$FORCAR" = "true" ]; then args+=(--forcar); fi
+          python robo/ashby_coletar.py "${args[@]}"
+      - name: "Ashby: match com IA"
+        if: always() && !inputs.previa
+        continue-on-error: true
+        run: python robo/match.py --plataforma ashby
+      - name: "Ashby: avisar vagas pendentes"
+        if: always() && !inputs.previa
+        continue-on-error: true
+        run: python robo/avisar.py --pendentes ashby
+      - name: "Ashby: avisar falha no Telegram"
+        if: steps.ashby_coleta.outcome == 'failure'
+        run: |
+          python robo/alertar_cli.py ashby_falhou "⚠️ Ashby: a coleta falhou. Veja em Actions > Coleta · Todas as plataformas."
+
+      # ========== Lever ==========
+      - name: "Lever: coletar vagas e gravar no Supabase"
+        id: lever_coleta
+        if: always() && !inputs.previa
+        continue-on-error: true
+        env:
+          HORAS: ${{ inputs.horas }}
+          FORCAR: ${{ inputs.forcar }}
+        run: |
+          args=()
+          if [ -n "$HORAS" ]; then args+=(--horas "$HORAS"); fi
+          if [ "$FORCAR" = "true" ]; then args+=(--forcar); fi
+          python robo/lever_coletar.py "${args[@]}"
+      - name: "Lever: match com IA"
+        if: always() && !inputs.previa
+        continue-on-error: true
+        run: python robo/match.py --plataforma lever
+      - name: "Lever: avisar vagas pendentes"
+        if: always() && !inputs.previa
+        continue-on-error: true
+        run: python robo/avisar.py --pendentes lever
+      - name: "Lever: avisar falha no Telegram"
+        if: steps.lever_coleta.outcome == 'failure'
+        run: |
+          python robo/alertar_cli.py lever_falhou "⚠️ Lever: a coleta falhou. Veja em Actions > Coleta · Todas as plataformas."
+
+      # ========== Indeed ==========
+      - name: "Indeed: coletar vagas e gravar no Supabase"
+        id: indeed_coleta
+        if: always() && !inputs.previa
+        continue-on-error: true
+        env:
+          HORAS: ${{ inputs.horas }}
+          FORCAR: ${{ inputs.forcar }}
+        run: |
+          args=()
+          if [ -n "$HORAS" ]; then args+=(--horas "$HORAS"); fi
+          if [ "$FORCAR" = "true" ]; then args+=(--forcar); fi
+          python robo/indeed_coletar.py "${args[@]}"
+      - name: "Indeed: match com IA"
+        if: always() && !inputs.previa
+        continue-on-error: true
+        run: python robo/match.py --plataforma indeed
+      - name: "Indeed: avisar vagas pendentes"
+        if: always() && !inputs.previa
+        continue-on-error: true
+        run: python robo/avisar.py --pendentes indeed
+      - name: "Indeed: avisar falha no Telegram"
+        if: steps.indeed_coleta.outcome == 'failure'
+        run: |
+          python robo/alertar_cli.py indeed_falhou "⚠️ Indeed: a coleta falhou. Veja em Actions > Coleta · Todas as plataformas."
+
+      # ========== Firjan ==========
+      - name: "Firjan: previa (nao grava nada)"
+        if: inputs.previa
+        run: python robo/firjan_coletar.py --previa
+      - name: "Firjan: coletar vagas e gravar no Supabase"
+        id: firjan_coleta
+        if: always() && !inputs.previa
+        continue-on-error: true
+        env:
+          FORCAR: ${{ inputs.forcar }}
+        run: |
+          args=()
+          if [ "$FORCAR" = "true" ]; then args+=(--forcar); fi
+          python robo/firjan_coletar.py "${args[@]}"
+      - name: "Firjan: match com IA"
+        if: always() && !inputs.previa
+        continue-on-error: true
+        run: python robo/match.py --plataforma firjan
+      - name: "Firjan: avisar vagas pendentes"
+        if: always() && !inputs.previa
+        continue-on-error: true
+        run: python robo/avisar.py --pendentes firjan
+      - name: "Firjan: avisar falha no Telegram"
+        if: steps.firjan_coleta.outcome == 'failure'
+        run: |
+          python robo/alertar_cli.py firjan_falhou "⚠️ Firjan: a coleta falhou. Veja em Actions > Coleta · Todas as plataformas."
+
+      # ========== Sinal de problema sistemico ==========
+      - name: Falhar o job se todas as plataformas falharam (provavel problema sistemico)
+        if: >
+          !inputs.previa &&
+          steps.gupy_coleta.outcome == 'failure' &&
+          steps.solides_coleta.outcome == 'failure' &&
+          steps.greenhouse_coleta.outcome == 'failure' &&
+          steps.ashby_coleta.outcome == 'failure' &&
+          steps.lever_coleta.outcome == 'failure' &&
+          steps.indeed_coleta.outcome == 'failure' &&
+          steps.firjan_coleta.outcome == 'failure'
+        run: |
+          echo "Todas as 7 plataformas falharam no mesmo ciclo - provavel problema sistemico (Supabase, rede, chave expirada etc.), nao uma falha isolada de uma plataforma."
+          exit 1

@@ -4,7 +4,12 @@ name: Sistema · Monitor de falhas
 # (e "✅ Resolvido" quando volta a dar certo), confere o repositorio do painel e o Supabase.
 on:
   workflow_run:
-    workflows: ["Gupy · Coleta de vagas e nota da IA", "Sólides · Coleta de vagas e nota da IA", "Greenhouse · Coleta de vagas e nota da IA", "Ashby · Coleta de vagas e nota da IA", "Lever · Coleta de vagas e nota da IA", "Indeed · Coleta de vagas e nota da IA", "Firjan · Coleta de vagas e nota da IA", "LinkedIn · Coleta de vagas (JobSpy) - PAUSADO", "Supabase · Publicar funções (telegram, linkedin-fila, email-resposta)", "Telegram · Teste do aviso", "E-mail · Resumo semanal", "Empresas · Atualizar listas (Greenhouse, Ashby, Lever)"]
+    # Os 7 workflows de coleta separados (Gupy, Solides, Greenhouse, Ashby, Lever, Indeed, Firjan)
+    # viraram um unico "Coleta · Todas as plataformas (consolidado)" em 15/12/2026, pra nao disparar
+    # este monitor 7x por ciclo (cada disparo custa no minimo 1 min de Actions, cobrado mesmo
+    # rodando poucos segundos). As falhas por plataforma continuam avisando direto no Telegram,
+    # de dentro do proprio workflow consolidado.
+    workflows: ["Coleta · Todas as plataformas (consolidado)", "LinkedIn · Coleta de vagas (JobSpy) - PAUSADO", "Supabase · Publicar funções (telegram, linkedin-fila, email-resposta)", "Telegram · Teste do aviso", "E-mail · Resumo semanal", "Empresas · Atualizar listas (Greenhouse, Ashby, Lever)"]
     types: [completed]
   workflow_dispatch:
 
