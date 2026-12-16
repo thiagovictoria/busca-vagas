@@ -18,6 +18,12 @@ const TOKEN = Deno.env.get("TELEGRAM_TOKEN") ?? "";
 // Grupo "Garimpo" no Telegram, com topicos (numeros nao sao segredo)
 const GRUPO = Deno.env.get("TELEGRAM_GRUPO_ID") || "-1005893270047";
 const TOPICO = { vagas: 2, emails: 4, robos: 6 };
+// Avisos de e-mail por categoria (o topico antigo "emails", 4, nao recebe mais avisos)
+const TOPICO_EMAIL: Record<string, number> = {
+  teste: 438, entrevista: 438, proposta: 438,   // Testes e entrevistas
+  confirmacao: 439,                             // Confirmacoes
+  recusa: 440,                                  // Nao avancou
+};
 const SB_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SB_KEY = Deno.env.get("GARIMPO_SECRET_KEY") ?? "";
 
@@ -192,7 +198,7 @@ Deno.serve(async (req) => {
     ? [[{ text: `✅ Mover para ${NOME_STATUS[sugerido]}`, callback_data: `eml:${linha.id}` },
         { text: "Ignorar", callback_data: `emli:${linha.id}` }]]
     : [];
-  const m = await tg("sendMessage", { chat_id: GRUPO, message_thread_id: TOPICO.emails, parse_mode: "HTML", text: partes.join("\n"),
+  const m = await tg("sendMessage", { chat_id: GRUPO, message_thread_id: TOPICO_EMAIL[r.categoria] ?? TOPICO.robos, parse_mode: "HTML", text: partes.join("\n"),
     disable_web_page_preview: true, ...(botoes.length ? { reply_markup: { inline_keyboard: botoes } } : {}) });
   if (m.ok) {
     await sb(`garimpo_emails?id=eq.${linha.id}`, { method: "PATCH", headers: { Prefer: "return=minimal" },
