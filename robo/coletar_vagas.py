@@ -123,7 +123,11 @@ CARGO_FORA = ["lead", "tech lead", "qa", "arquiteto", "arquiteta", "arquiteto(a)
               "cientista de dados", "ciencia de dados",
               "planejamento de materiais", "planejamento materiais",
               "suporte tecnico", "suporte ao cliente", "suporte financeiro",
-              "help desk", "service desk"]
+              "help desk", "service desk",
+              # manutencao (so combinacoes: "manutencao de dashboards/dados" continua passando) e consultor tecnico
+              "planejamento de manutencao", "planejamento e controle de manutencao", "planejamento controle manutencao",
+              "manutencao industrial", "manutencao predial",
+              "consultor tecnico", "consultora tecnica", "consultor(a) tecnico(a)"]
 _CARGO_FORA_RE = [(t, re.compile(r"(?<![a-z0-9])" + re.escape(t) + r"(?![a-z0-9])")) for t in
                   sorted(CARGO_FORA, key=len, reverse=True)]
 
