@@ -1,0 +1,37 @@
+name: Telegram · Criar topicos de e-mail (uso unico)
+
+# Cria 3 topicos no grupo Garimpo e mostra os numeros. Nao apaga nem altera mensagens.
+on:
+  workflow_dispatch:
+    inputs:
+      criar:
+        description: "true = cria os topicos; false = so verifica o direito do bot"
+        default: "false"
+
+jobs:
+  criar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Telegram
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          GRUPO: "-1005893270047"
+          CRIAR: ${{ inputs.criar }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request
+          tok, grupo = os.environ["TELEGRAM_TOKEN"], os.environ["GRUPO"]
+          def tg(m, **k):
+              req = urllib.request.Request(f"https://api.telegram.org/bot{tok}/{m}", json.dumps(k).encode(), {"content-type": "application/json"})
+              try: return json.load(urllib.request.urlopen(req))
+              except urllib.error.HTTPError as e: return json.load(e)
+              except Exception as e: return {"ok": False, "erro": str(e)[:120]}
+          eu = tg("getMe")["result"]
+          r = tg("getChatMember", chat_id=grupo, user_id=eu["id"]).get("result", {})
+          print("status:", r.get("status"), "| gerenciar topicos:", r.get("can_manage_topics"))
+          if os.environ["CRIAR"] == "true":
+              for nome, cor in [("Testes e entrevistas", 9367192), ("Confirmações", 7322096), ("Não avançou", 16478047)]:
+                  x = tg("createForumTopic", chat_id=grupo, name=nome, icon_color=cor)
+                  print(nome, "->", x.get("result", {}).get("message_thread_id"), "| ok:", x.get("ok"), x.get("description", ""))
+          PY
