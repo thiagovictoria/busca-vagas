@@ -198,9 +198,12 @@ Deno.serve(async (req) => {
     ? [[{ text: `✅ Mover para ${NOME_STATUS[sugerido]}`, callback_data: `eml:${linha.id}` },
         { text: "Ignorar", callback_data: `emli:${linha.id}` }]]
     : [];
-  // vaga em analise: atalho para registrar desistencia (callback "ds:<chave>", limite de 64 bytes)
+  // linha final: "Desisti" (vaga em analise, callback "ds:<chave>", limite de 64 bytes) e "Visto" (some do grupo)
+  const fim: any[] = [];
   if (r.cand && ["aprovada", "inscrita", "em_analise"].includes(r.cand.status) && `ds:${r.cand.chave_unica}`.length <= 64)
-    botoes.push([{ text: "🚪 Desisti", callback_data: `ds:${r.cand.chave_unica}` }]);
+    fim.push({ text: "🚪 Desisti", callback_data: `ds:${r.cand.chave_unica}` });
+  fim.push({ text: "✔ Visto", callback_data: `emv:${linha.id}` });
+  botoes.push(fim);
   const m = await tg("sendMessage", { chat_id: GRUPO, message_thread_id: TOPICO_EMAIL[r.categoria] ?? TOPICO.robos, parse_mode: "HTML", text: partes.join("\n"),
     disable_web_page_preview: true, ...(botoes.length ? { reply_markup: { inline_keyboard: botoes } } : {}) });
   if (m.ok) {

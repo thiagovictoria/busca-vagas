@@ -148,15 +148,26 @@ async function vigia() {
 const NOME_STATUS: Record<string, string> = {
   em_analise: "Em análise", case: "Teste", entrevista: "Entrevista", proposta: "Proposta", reprovado: "Não avançou",
 };
+// Some do grupo (a resposta fica no aviso rapido da tela). Mensagens com +48 h o Telegram nao deixa apagar:
+// ai so tira os botoes e marca como resolvido.
+async function sumir(chat: number | string, mid: number, textoAntigo = "") {
+  const r = await tg("deleteMessage", { chat_id: chat, message_id: mid });
+  if (!r.ok) {
+    await tg("editMessageText", { chat_id: chat, message_id: mid, parse_mode: "HTML", disable_web_page_preview: true,
+      text: `${esc(textoAntigo)}\n\n<b>✔ Resolvido</b>`, reply_markup: { inline_keyboard: [] } });
+  }
+}
+
 async function botaoEmail(cq: any, dados: string) {
+  const visto = dados.startsWith("emv:");
   const aplicar = dados.startsWith("eml:");
-  const id = dados.slice(aplicar ? 4 : 5);
+  const id = dados.slice(visto ? 4 : aplicar ? 4 : 5);
   const e = await um(`garimpo_emails?id=eq.${encodeURIComponent(id)}&select=id,chave_unica,status_sugerido,situacao,assunto`);
   if (!e) {
     await tg("answerCallbackQuery", { callback_query_id: cq.id, text: "E-mail não encontrado." });
     return;
   }
-  let aviso = "Ignorado.";
+  let aviso = visto ? "Visto." : "Ignorado.";
   if (aplicar && e.situacao === "pendente" && e.chave_unica && e.status_sugerido) {
     const c = await um(`garimpo_candidaturas?chave_unica=eq.${encodeURIComponent(e.chave_unica)}&select=data_inscricao,inscrito_por`);
     const patch: Record<string, unknown> = { status: e.status_sugerido };
@@ -172,16 +183,13 @@ async function botaoEmail(cq: any, dados: string) {
   } else if (aplicar && e.situacao !== "pendente") {
     aviso = "Esse e-mail já foi resolvido.";
   }
-  if (e.situacao === "pendente") {
+  if (e.situacao === "pendente" || (visto && e.situacao === "sem_acao")) {
     await sb(`garimpo_emails?id=eq.${encodeURIComponent(id)}`, { method: "PATCH", headers: { Prefer: "return=minimal" },
-      body: JSON.stringify({ situacao: aplicar ? "aplicado" : "ignorado", resolvido_em: new Date().toISOString() }) });
+      body: JSON.stringify({ situacao: aplicar ? "aplicado" : visto ? "visto" : "ignorado", resolvido_em: new Date().toISOString() }) });
   }
   await tg("answerCallbackQuery", { callback_query_id: cq.id, text: aviso });
-  // tira os botoes e acrescenta o resultado no fim da mensagem
-  await tg("editMessageText", {
-    chat_id: cq.message.chat.id, message_id: cq.message.message_id, parse_mode: "HTML",
-    text: `${esc(cq.message.text ?? "")}\n\n<b>${esc(aviso)}</b>`, disable_web_page_preview: true,
-  });
+  // a mensagem some do grupo (o resultado aparece no aviso rapido; o registro fica no banco)
+  await sumir(cq.message.chat.id, cq.message.message_id, `${cq.message.text ?? ""}\n\n${aviso}`);
 }
 
 // Vagas repetidas entre plataformas: "rep:<chave>" junta com a original sugerida; "nrep:<chave>" dispensa a sugestao.
@@ -295,6 +303,7 @@ async function botaoDesistir(cq: any, dados: string) {
       await tg("editMessageText", { chat_id: chat, message_id: mid, parse_mode: "HTML", text: texto, reply_markup: { inline_keyboard: teclado } });
     } else {   // veio de um aviso de e-mail: a pergunta vai em mensagem nova, o aviso fica como esta
       await tg("sendMessage", { chat_id: chat, ...(cq.message.message_thread_id ? { message_thread_id: cq.message.message_thread_id } : {}),
+        reply_parameters: { message_id: mid, allow_sending_without_reply: true },
         parse_mode: "HTML", text: texto, reply_markup: { inline_keyboard: teclado } });
     }
     return;
@@ -317,15 +326,21 @@ async function botaoDesistir(cq: any, dados: string) {
     await tg("answerCallbackQuery", { callback_query_id: cq.id, text: "Não consegui salvar. Tente pelo painel." });
     return;
   }
-  await tg("answerCallbackQuery", { callback_query_id: cq.id, text: "Desistência registrada." });
-  await tg("editMessageText", { chat_id: chat, message_id: mid, parse_mode: "HTML", reply_markup: { inline_keyboard: [] },
-    text: `🚪 <b>Desistência registrada</b>\n${esc(await tituloDaVaga(chave))}\nMotivo: ${esc(motivo)}\nVai para Não avançou no painel.` });
+  await tg("answerCallbackQuery", { callback_query_id: cq.id, text: `🚪 Desistência registrada (${motivo}). Vai para Não avançou.`, show_alert: false });
+  // some a pergunta e, se veio de um aviso de e-mail, o aviso tambem (ja foi tratado)
+  const aviso = cq.message.reply_to_message;
+  await sumir(chat, mid, `Desistência registrada: ${motivo}`);
+  if (aviso?.message_id && aviso.from?.is_bot) {
+    await sb(`garimpo_emails?telegram_message_id=eq.${aviso.message_id}&situacao=eq.pendente`, { method: "PATCH", headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({ situacao: "aplicado", resolvido_em: new Date().toISOString() }) });
+    await sumir(chat, aviso.message_id, String(aviso.text ?? ""));
+  }
 }
 
 async function botao(cq: any) {
   const dono = String(cq.from?.id) === CHAT && [CHAT, GRUPO].includes(String(cq.message?.chat?.id));
   const dados = String(cq.data ?? "");
-  if (dono && (dados.startsWith("eml:") || dados.startsWith("emli:"))) return await botaoEmail(cq, dados);
+  if (dono && (dados.startsWith("eml:") || dados.startsWith("emli:") || dados.startsWith("emv:"))) return await botaoEmail(cq, dados);
   if (dono && (dados.startsWith("ds:") || dados.startsWith("dc:") || /^dm\d:/.test(dados))) return await botaoDesistir(cq, dados);
   if (dono && (dados.startsWith("rep:") || dados.startsWith("nrep:"))) return await botaoRepetida(cq, dados);
   // "elim:" = confirmar a eliminacao feita pela maquina (vaga sai da revisao e nao entra em nenhuma conta)
