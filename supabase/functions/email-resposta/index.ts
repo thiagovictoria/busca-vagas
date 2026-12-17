@@ -5,7 +5,7 @@
 //     (confirmacao, teste, entrevista, proposta, recusa, outro) e qual candidatura e;
 //     se a IA falhar, usa regras de palavras-chave;
 //  3) grava em garimpo_emails e manda no Telegram uma sugestao com botoes
-//     "Aplicar" / "Ignorar" (o toque e tratado pela funcao "telegram"). Nada muda sem o toque.
+//     "Mover" / "Visto" (o toque e tratado pela funcao "telegram"). Nada muda sem o toque.
 // Segredos (definidos pelo workflow "Supabase · Publicar funções"):
 //  EMAIL_SEGREDO, CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_AI_TOKEN, TELEGRAM_TOKEN, TELEGRAM_CHAT_ID, GARIMPO_SECRET_KEY
 //  CLOUDFLARE_AI_MODELO (opcional; padrao abaixo, um modelo liberado no plano gratuito)
@@ -195,8 +195,7 @@ Deno.serve(async (req) => {
   else partes.push("<i>Não identifiquei a vaga — atualize pelo painel, se for o caso.</i>");
   if (r.motivo) partes.push(`<i>${esc(r.motivo)}</i>`);
   const botoes: any[] = sugerido
-    ? [[{ text: `✅ Mover para ${NOME_STATUS[sugerido]}`, callback_data: `eml:${linha.id}` },
-        { text: "Ignorar", callback_data: `emli:${linha.id}` }]]
+    ? [[{ text: `✅ Mover para ${NOME_STATUS[sugerido]}`, callback_data: `eml:${linha.id}` }]]
     : [];
   // linha final: "Desisti" (vaga em analise, callback "ds:<chave>", limite de 64 bytes) e "Visto" (some do grupo)
   const fim: any[] = [];
