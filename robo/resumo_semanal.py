@@ -101,7 +101,7 @@ def ler_banco():
     vagas = b.selecionar("garimpo_vagas", "chave_unica,plataforma,titulo,empresa,cidade,estado,modalidade,link,"
                          "nota_match,match_recomendacao,encerrada_na_plataforma,primeiro_visto_em,publicado_em")
     cand = {c["chave_unica"]: c for c in b.selecionar("garimpo_candidaturas",
-                                                      "chave_unica,status,data_inscricao,atualizado_em,repetida_de")}
+                                                      "chave_unica,status,data_inscricao,atualizado_em,repetida_de,encerrada_por")}
     hist = b.selecionar("garimpo_historico", "chave_unica,status_anterior,status_novo,alterado_em",
                         filtros={"status_novo": "in.(" + ",".join(STATUS) + ")"})
     return vagas, cand, hist
@@ -142,8 +142,13 @@ def calcular(vagas, cand, hist, agora=None):
     respostas = []
     for h in hist:
         if na(data(h.get("alterado_em")), ini, fim) and h["chave_unica"] in por_chave:
+            # desistencia sua (encerrada_por = "eu") nao e resposta da empresa
+            if h["status_novo"] == "reprovado" and cand.get(h["chave_unica"], {}).get("encerrada_por") == "eu":
+                continue
             respostas.append({**por_chave[h["chave_unica"]], "status_novo": h["status_novo"]})
-    teve_resposta = [c for c in insc if c["status"] in AVANCOU + ("reprovado",)]
+    # desistencia sua nao conta como resposta da empresa (a inscricao continua contando)
+    teve_resposta = [c for c in insc if c["status"] in AVANCOU
+                     or (c["status"] == "reprovado" and c.get("encerrada_por") != "eu")]
     taxa = round(len(teve_resposta) / len(insc) * 100) if insc else 0
 
     limite = agora - timedelta(days=DIAS_PARADA)
