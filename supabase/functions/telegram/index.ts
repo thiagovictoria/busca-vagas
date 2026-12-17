@@ -237,10 +237,96 @@ async function botaoRepetida(cq: any, dados: string) {
   else await semBotoesRepetida(cq);
 }
 
+// ---------- Desistencia (/desisti e botao "Desisti" nos avisos de e-mail) ----------
+// Candidatura "Em analise" -> "Nao avancou" marcada como desistencia sua (nao conta como resposta da empresa).
+const MOTIVOS_SAIDA = ["Teste fora do perfil", "Salário abaixo do esperado", "Local ou modelo de trabalho",
+  "Vaga diferente do anunciado", "Empresa ou processo ruim", "Aceitei outra proposta", "Perdi o interesse"];
+const EM_ANALISE = ["aprovada", "inscrita", "em_analise"];
+const curto = (t: string, n = 48) => (t.length > n ? t.slice(0, n - 1) + "…" : t);
+
+async function tituloDaVaga(chave: string) {
+  const v = await um(`garimpo_vagas?chave_unica=eq.${encodeURIComponent(chave)}&select=titulo,empresa`);
+  return v ? `${v.titulo}${v.empresa ? " — " + v.empresa : ""}` : chave;
+}
+
+// "/desisti": lista as candidaturas em analise como botoes
+async function comandoDesisti(msg: any) {
+  const fio = msg.message_thread_id ? { message_thread_id: msg.message_thread_id } : {};
+  const r = await sb(`garimpo_candidaturas?status=in.(${EM_ANALISE.join(",")})&repetida_de=is.null&select=chave_unica&order=data_inscricao.desc.nullslast&limit=40`);
+  const cands: any[] = r.ok ? await r.json() : [];
+  if (!cands.length) {
+    await tg("sendMessage", { chat_id: msg.chat.id, ...fio, text: "Nenhuma candidatura em análise no momento." });
+    return;
+  }
+  const lista = cands.map((c) => `"${String(c.chave_unica).replace(/"/g, "")}"`).join(",");
+  const rv = await sb(`garimpo_vagas?chave_unica=in.(${encodeURIComponent(lista)})&select=chave_unica,titulo,empresa`);
+  const vagas: any[] = rv.ok ? await rv.json() : [];
+  const por = new Map(vagas.map((v) => [v.chave_unica, v]));
+  const teclado = cands.filter((c) => `ds:${c.chave_unica}`.length <= 64).map((c) => {
+    const v = por.get(c.chave_unica);
+    return [{ text: curto(v ? `${v.titulo}${v.empresa ? " · " + v.empresa : ""}` : c.chave_unica, 56), callback_data: `ds:${c.chave_unica}` }];
+  });
+  teclado.push([{ text: "Cancelar", callback_data: "dc:" }]);
+  await tg("sendMessage", { chat_id: msg.chat.id, ...fio, text: "🚪 Qual candidatura você desistiu?", reply_markup: { inline_keyboard: teclado } });
+}
+
+// "ds:<chave>" (escolheu a vaga) | "dm<i>:<chave>" (escolheu o motivo) | "dc:" (cancelar)
+async function botaoDesistir(cq: any, dados: string) {
+  const chat = cq.message.chat.id, mid = cq.message.message_id;
+  const doLista = String(cq.message.text ?? "").startsWith("🚪 Qual");
+  if (dados.startsWith("dc:")) {
+    await tg("answerCallbackQuery", { callback_query_id: cq.id });
+    await tg("deleteMessage", { chat_id: chat, message_id: mid });
+    return;
+  }
+  if (dados.startsWith("ds:")) {
+    const chave = dados.slice(3);
+    const c = await um(`garimpo_candidaturas?chave_unica=eq.${encodeURIComponent(chave)}&select=status`);
+    if (!c || !EM_ANALISE.includes(c.status)) {
+      await tg("answerCallbackQuery", { callback_query_id: cq.id, text: "Essa vaga não está mais em análise." });
+      return;
+    }
+    const teclado = MOTIVOS_SAIDA.map((m, i) => [{ text: m, callback_data: `dm${i}:${chave}` }]);
+    teclado.push([{ text: "Cancelar", callback_data: "dc:" }]);
+    const titulo = await tituloDaVaga(chave);
+    const texto = `🚪 <b>Por que você desistiu?</b>\n${esc(titulo)}`;
+    await tg("answerCallbackQuery", { callback_query_id: cq.id });
+    if (doLista) {
+      await tg("editMessageText", { chat_id: chat, message_id: mid, parse_mode: "HTML", text: texto, reply_markup: { inline_keyboard: teclado } });
+    } else {   // veio de um aviso de e-mail: a pergunta vai em mensagem nova, o aviso fica como esta
+      await tg("sendMessage", { chat_id: chat, ...(cq.message.message_thread_id ? { message_thread_id: cq.message.message_thread_id } : {}),
+        parse_mode: "HTML", text: texto, reply_markup: { inline_keyboard: teclado } });
+    }
+    return;
+  }
+  const m = /^dm(\d):(.+)$/.exec(dados);
+  const motivo = m ? MOTIVOS_SAIDA[Number(m[1])] : undefined;
+  if (!m || !motivo) {
+    await tg("answerCallbackQuery", { callback_query_id: cq.id, text: "Ação não reconhecida." });
+    return;
+  }
+  const chave = m[2];
+  const c = await um(`garimpo_candidaturas?chave_unica=eq.${encodeURIComponent(chave)}&select=status`);
+  if (!c || !EM_ANALISE.includes(c.status)) {
+    await tg("answerCallbackQuery", { callback_query_id: cq.id, text: "Essa vaga não está mais em análise." });
+    await tg("deleteMessage", { chat_id: chat, message_id: mid });
+    return;
+  }
+  const r = await patchCand(`chave_unica=eq.${encodeURIComponent(chave)}`, { status: "reprovado", encerrada_por: "eu", motivo_saida: motivo });
+  if (!r.ok) {
+    await tg("answerCallbackQuery", { callback_query_id: cq.id, text: "Não consegui salvar. Tente pelo painel." });
+    return;
+  }
+  await tg("answerCallbackQuery", { callback_query_id: cq.id, text: "Desistência registrada." });
+  await tg("editMessageText", { chat_id: chat, message_id: mid, parse_mode: "HTML", reply_markup: { inline_keyboard: [] },
+    text: `🚪 <b>Desistência registrada</b>\n${esc(await tituloDaVaga(chave))}\nMotivo: ${esc(motivo)}\nVai para Não avançou no painel.` });
+}
+
 async function botao(cq: any) {
   const dono = String(cq.from?.id) === CHAT && [CHAT, GRUPO].includes(String(cq.message?.chat?.id));
   const dados = String(cq.data ?? "");
   if (dono && (dados.startsWith("eml:") || dados.startsWith("emli:"))) return await botaoEmail(cq, dados);
+  if (dono && (dados.startsWith("ds:") || dados.startsWith("dc:") || /^dm\d:/.test(dados))) return await botaoDesistir(cq, dados);
   if (dono && (dados.startsWith("rep:") || dados.startsWith("nrep:"))) return await botaoRepetida(cq, dados);
   // "elim:" = confirmar a eliminacao feita pela maquina (vaga sai da revisao e nao entra em nenhuma conta)
   let acao = dados.startsWith("insc:") ? "insc" : dados.startsWith("desc:") ? "desc" : dados.startsWith("elim:") ? "elim" : "";
@@ -318,6 +404,10 @@ async function atender(req: Request): Promise<Response> {
       return new Response("nao autorizado", { status: 401 });
     }
     if (corpo.callback_query) await botao(corpo.callback_query);
+    // comando /desisti (so o dono, no grupo ou no privado)
+    const msg = corpo.message;
+    if (msg && String(msg.from?.id) === CHAT && [CHAT, GRUPO].includes(String(msg.chat?.id))
+        && /^\/desisti(@\w+)?(\s|$)/i.test(String(msg.text ?? ""))) await comandoDesisti(msg);
     return new Response("ok");
   }
 

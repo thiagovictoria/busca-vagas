@@ -194,10 +194,13 @@ Deno.serve(async (req) => {
   if (r.cand) partes.push(`<b>Vaga:</b> ${esc(r.cand.titulo)} — ${esc(r.cand.empresa)}\n<b>Situação atual:</b> ${esc(NOME_STATUS[r.cand.status] ?? r.cand.status)}`);
   else partes.push("<i>Não identifiquei a vaga — atualize pelo painel, se for o caso.</i>");
   if (r.motivo) partes.push(`<i>${esc(r.motivo)}</i>`);
-  const botoes = sugerido
+  const botoes: any[] = sugerido
     ? [[{ text: `✅ Mover para ${NOME_STATUS[sugerido]}`, callback_data: `eml:${linha.id}` },
         { text: "Ignorar", callback_data: `emli:${linha.id}` }]]
     : [];
+  // vaga em analise: atalho para registrar desistencia (callback "ds:<chave>", limite de 64 bytes)
+  if (r.cand && ["aprovada", "inscrita", "em_analise"].includes(r.cand.status) && `ds:${r.cand.chave_unica}`.length <= 64)
+    botoes.push([{ text: "🚪 Desisti", callback_data: `ds:${r.cand.chave_unica}` }]);
   const m = await tg("sendMessage", { chat_id: GRUPO, message_thread_id: TOPICO_EMAIL[r.categoria] ?? TOPICO.robos, parse_mode: "HTML", text: partes.join("\n"),
     disable_web_page_preview: true, ...(botoes.length ? { reply_markup: { inline_keyboard: botoes } } : {}) });
   if (m.ok) {

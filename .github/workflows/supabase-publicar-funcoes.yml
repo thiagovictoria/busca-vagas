@@ -63,5 +63,13 @@ jobs:
         run: |
           curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_TOKEN}/setWebhook" \
             -H 'content-type: application/json' \
-            -d "{\"url\":\"https://${REF}.supabase.co/functions/v1/telegram\",\"secret_token\":\"${SEGREDO}\",\"allowed_updates\":[\"callback_query\"]}" \
+            -d "{\"url\":\"https://${REF}.supabase.co/functions/v1/telegram\",\"secret_token\":\"${SEGREDO}\",\"allowed_updates\":[\"callback_query\",\"message\"]}" \
             | python3 -c "import sys,json; r=json.load(sys.stdin); print('webhook:', r.get('ok'), r.get('description','')); sys.exit(0 if r.get('ok') else 1)"
+      - name: Menu de comandos do bot
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+        run: |
+          curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_TOKEN}/setMyCommands" \
+            -H 'content-type: application/json' \
+            -d '{"commands":[{"command":"desisti","description":"Registrar desistência de uma candidatura em análise"}]}' \
+            | python3 -c "import sys,json; r=json.load(sys.stdin); print('comandos:', r.get('ok'), r.get('description',''))"
