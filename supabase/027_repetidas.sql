@@ -1,6 +1,6 @@
 -- Vagas repetidas entre plataformas (ver robo/repetidas.py).
 -- repetida_de: chave da vaga original (esta copia some do painel, das contas e do Telegram).
--- repetida_origem: 'auto' (robo) ou 'manual' (voce, no painel/Telegram).
+-- repetida_origem: 'auto' (robo), 'manual' (voce juntou) ou 'desfeita' (voce separou: o robo nao junta de novo).
 -- possivel_repetida_de: sugestao para voce confirmar ("É a mesma") ou dispensar ("Não é" = '-').
 alter table public.garimpo_candidaturas
   add column if not exists repetida_de text,   -- sem chave estrangeira: uma 2a ligacao com garimpo_vagas quebra o painel (embed ambiguo)

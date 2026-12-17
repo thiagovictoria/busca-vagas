@@ -112,11 +112,11 @@ def carregar(banco, desde=None):
     cand = {}
     chaves = [v["chave_unica"] for v in vagas]
     for i in range(0, len(chaves), 100):
-        for c in banco.selecionar("garimpo_candidaturas", "chave_unica,status,repetida_de,possivel_repetida_de",
+        for c in banco.selecionar("garimpo_candidaturas", "chave_unica,status,repetida_de,possivel_repetida_de,repetida_origem",
                                   filtros={"chave_unica": filtro_em(chaves[i:i + 100])}):
             cand[c["chave_unica"]] = c
     for v in vagas:
-        v.update({k: cand.get(v["chave_unica"], {}).get(k) for k in ("status", "repetida_de", "possivel_repetida_de")})
+        v.update({k: cand.get(v["chave_unica"], {}).get(k) for k in ("status", "repetida_de", "possivel_repetida_de", "repetida_origem")})
     return vagas
 
 
@@ -136,6 +136,8 @@ def marcar(banco=None, tudo=False, previa=False):
         for a in vagas[:i]:
             if a.get("repetida_de") or a is b:
                 continue
+            if "desfeita" in (a.get("repetida_origem"), b.get("repetida_origem")):
+                continue   # voce separou essa vaga no painel: o robo nao junta de novo
             tipo = comparar(a, b)
             if tipo == "auto":
                 # a original e a mais adiantada; empate: a mais antiga (a)
