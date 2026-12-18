@@ -113,6 +113,8 @@ CARGO_FORA = ["lead", "tech lead", "qa", "arquiteto", "arquiteta", "arquiteto(a)
               "desenvolvedor de software", "desenvolvedora de software",
               # supervisao de operacoes / logistica / seguranca ("supervisor" sozinho continua passando: supervisor de BI/dados)
               "supervisor de operacoes", "operacoes logisticas", "supervisor de logistica", "supervisor de seguranca",
+              # seguranca (qualquer titulo com a palavra: do trabalho, da informacao, cibernetica, patrimonial...)
+              "seguranca",
               # tributario (combinacao inteira: "Analista de Dados Tributario" continua passando) e docencia
               "analista tributario", "professor", "professora",
               "engenheiro civil", "engenheira civil",
