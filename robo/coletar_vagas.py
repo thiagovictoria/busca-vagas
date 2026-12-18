@@ -117,6 +117,8 @@ CARGO_FORA = ["lead", "tech lead", "qa", "arquiteto", "arquiteta", "arquiteto(a)
               "seguranca",
               # areas fora do perfil: saude/pesquisa clinica, suprimentos (palavra inteira) e educacao
               "pesquisa clinica", "comprador", "compradora", "compradores", "academico", "academica", "academicos", "academicas",
+              # infraestrutura de TI
+              "analista de redes",
               # tributario (combinacao inteira: "Analista de Dados Tributario" continua passando) e docencia
               "analista tributario", "professor", "professora",
               "engenheiro civil", "engenheira civil",
