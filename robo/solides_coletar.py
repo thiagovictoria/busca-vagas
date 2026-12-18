@@ -27,7 +27,7 @@ import requests
 
 from alertas import alertar, resolver
 from banco import Supabase, filtro_em
-from coletar_vagas import BRT, CIDADES_ALVO, CIDADES_PERMITIDAS, TERMOS, cargo_fora_do_perfil, separar_porta1, normalizar
+from coletar_vagas import BRT, CIDADES_ALVO, CIDADES_PERMITIDAS, TERMOS, cargo_fora_do_perfil, separar_porta1, separar_estudo, normalizar
 from termos import termos_do_titulo
 
 URL = "https://mcp.solides.com.br/ats/candidate"
@@ -250,6 +250,7 @@ def main():
             except Exception as e:
                 print(f"   sem descricao completa de {linha['chave_unica']} ({e})", flush=True)
 
+    novas = separar_estudo(banco, novas)   # estudo: vagas de dados/ML/IA vao para garimpo_estudo
     if novas:
         banco.upsert("garimpo_vagas", novas)
         banco.upsert("garimpo_candidaturas", [{"chave_unica": l["chave_unica"], "status": "nova"} for l in novas],

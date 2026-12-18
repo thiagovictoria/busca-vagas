@@ -30,7 +30,7 @@ from datetime import datetime, timedelta, timezone
 
 from alertas import alertar, resolver
 from banco import Supabase, filtro_em
-from coletar_vagas import BRT, CIDADES_ALVO, CIDADES_PERMITIDAS, TERMOS, cargo_fora_do_perfil, separar_porta1, normalizar
+from coletar_vagas import BRT, CIDADES_ALVO, CIDADES_PERMITIDAS, TERMOS, cargo_fora_do_perfil, separar_porta1, separar_estudo, normalizar
 from greenhouse_coletar import HORARIOS_DO_DIA, inicio_periodo, termos_do_titulo
 
 PLATAFORMA = "indeed"
@@ -200,6 +200,7 @@ def main():
     novas = [para_linha(v, termos_do_titulo(texto(v.get("title"))) | termos_de[k], consultas_de[k], agora_utc, ciclo)
              for k, v in no_periodo.items() if f"{PLATAFORMA}:{k}" not in ja]
     novas, porta1 = separar_porta1(novas)   # porta 1: cargo fora do perfil / local fora nao sao gravados
+    novas = separar_estudo(banco, novas)   # estudo: vagas de dados/ML/IA vao para garimpo_estudo
     if novas:
         banco.upsert("garimpo_vagas", novas)
         banco.upsert("garimpo_candidaturas", [{"chave_unica": l["chave_unica"], "status": "nova"} for l in novas],

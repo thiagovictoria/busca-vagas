@@ -34,7 +34,7 @@ import requests
 from alertas import alertar, resolver
 from banco import Supabase, filtro_em
 from empresas import carregar as carregar_empresas
-from coletar_vagas import BRT, CIDADES_ALVO, TERMOS, cargo_fora_do_perfil, separar_porta1, normalizar
+from coletar_vagas import BRT, CIDADES_ALVO, TERMOS, cargo_fora_do_perfil, separar_porta1, separar_estudo, normalizar
 
 EMPRESAS = [
     # bancos, pagamentos e investimentos
@@ -228,6 +228,7 @@ def main():
     novas = [para_linha(j, emp, termos, agora_utc, ciclo)
              for k, (j, emp, termos) in candidatas.items() if f"greenhouse:{k}" not in ja]
     novas, porta1 = separar_porta1(novas)   # porta 1: cargo fora do perfil / local fora nao sao gravados
+    novas = separar_estudo(banco, novas)   # estudo: vagas de dados/ML/IA vao para garimpo_estudo
     if novas:
         banco.upsert("garimpo_vagas", novas)
         banco.upsert("garimpo_candidaturas", [{"chave_unica": l["chave_unica"], "status": "nova"} for l in novas],

@@ -94,8 +94,6 @@ CARGO_FORA = ["lead", "tech lead", "qa", "arquiteto", "arquiteta", "arquiteto(a)
               "contabil", "contabilidade", "fiscal",
               # comercial / gestao
               "executivo", "executiva", "representante", "gerente",
-              # ciencia de dados
-              "cientista de dados", "data scientist",
               # banco de dados / DBA (infraestrutura, fora do perfil)
               "banco de dados", "bancos de dados", "dba", "database administrator",
               # infraestrutura / manutencao (so os cargos; "manutencao" sozinho cortaria vagas de dados)
@@ -128,7 +126,6 @@ CARGO_FORA = ["lead", "tech lead", "qa", "arquiteto", "arquiteta", "arquiteto(a)
               "coordenador de vendas", "coordenadora de vendas",
               "coordenador regional", "coordenadora regional",
               "especialista de planejamento", "especialista em planejamento",
-              "cientista de dados", "ciencia de dados",
               "planejamento de materiais", "planejamento materiais",
               "suporte tecnico", "suporte ao cliente", "suporte financeiro",
               "help desk", "service desk",
@@ -179,6 +176,81 @@ def separar_porta1(linhas):
         else:
             ficam.append(l)
     return ficam, resumo_porta1(cortadas)
+
+
+# ---------------------------------------------------------------------------------------------------
+# ESTUDO: vagas de engenharia/ciencia de dados, machine learning e IA nao vao para o garimpo (sem IA, sem
+# candidatura, sem aviso): ficam na tabela garimpo_estudo, para estudar o que o mercado pede.
+# Regra: o titulo tem um termo de estudo E nenhum sinal do seu foco (analista, BI, financeiro...).
+# Os termos valem como palavra/frase inteira, sem acento; pontuacao vira espaco ("Engenheiro(a) de Dados").
+# ---------------------------------------------------------------------------------------------------
+ESTUDO_TEMAS = [
+    ("Ciência de dados", ["cientista de dados", "ciencia de dados", "data scientist", "data science"]),
+    ("Engenharia de dados", ["engenheiro de dados", "engenheira de dados", "engenheiro a de dados", "engenharia de dados",
+                             "data engineer", "data engineering", "dataops"]),
+    ("Machine learning", ["machine learning", "aprendizado de maquina", "ml engineer", "mlops"]),
+    ("IA", ["ai engineer", "engenheiro de ia", "engenheira de ia", "engenheiro de inteligencia artificial",
+            "inteligencia artificial", "ia generativa", "generative ai", "genai", "llm", "prompt engineer"]),
+]
+# sinais do foco: se o titulo tem algum, a vaga fica no garimpo (palavras inteiras; raizes por trecho)
+SINAIS_FOCO_PALAVRAS = ["analista", "analyst", "bi", "power bi", "business intelligence", "fp&a", "pricing"]
+SINAIS_FOCO_RAIZES = ["financeir", "financial", "economi", "planejamento", "planning"]
+
+
+def _titulo_normalizado(titulo):
+    return " " + re.sub(r"[^a-z0-9&]+", " ", normalizar(titulo)).strip() + " "
+
+
+def tema_estudo(titulo):
+    """Tema de estudo do titulo ("Engenharia de dados"...) ou None (vai para o garimpo)."""
+    t = _titulo_normalizado(titulo or "")
+    tema = next((nome for nome, termos in ESTUDO_TEMAS if any(f" {x} " in t for x in termos)), None)
+    if not tema:
+        return None
+    if any(f" {x} " in t for x in SINAIS_FOCO_PALAVRAS) or any(x in t for x in SINAIS_FOCO_RAIZES):
+        return None
+    return tema
+
+
+ESTUDO_CAMPOS = ["chave_unica", "plataforma", "id_externo", "titulo", "empresa", "cidade", "estado", "pais", "modalidade",
+                 "tipo_contrato", "salario_label", "salario_min", "salario_max", "descricao", "publicado_em", "link",
+                 "senioridade_titulo"]
+
+
+def linha_estudo(linha, tema, agora):
+    """Linha (formato do banco, como as das coletas) -> linha da tabela garimpo_estudo."""
+    out = {c: linha.get(c) for c in ESTUDO_CAMPOS}
+    out["tema"] = tema
+    out["ultimo_visto_em"] = agora
+    return out
+
+
+def gravar_estudo(banco, linhas):
+    """Grava (ou atualiza) as linhas na tabela de estudo. Levanta erro se falhar."""
+    if linhas:
+        banco.upsert("garimpo_estudo", linhas)
+
+
+def separar_estudo(banco, linhas):
+    """Tira das linhas novas as de estudo e as grava em garimpo_estudo. -> linhas que seguem para o garimpo.
+    Se a gravacao falhar, nada e desviado (as vagas seguem para o garimpo como antes)."""
+    agora = datetime.now(timezone.utc).isoformat()
+    estudo, ficam = [], []
+    for l in linhas:
+        tema = tema_estudo(l.get("titulo"))
+        if tema:
+            estudo.append(linha_estudo(l, tema, agora))
+        else:
+            ficam.append(l)
+    if not estudo:
+        return linhas
+    try:
+        gravar_estudo(banco, estudo)
+    except Exception as e:
+        print(f"Estudo: falhou ao gravar {len(estudo)} vagas ({e}); seguem para o garimpo.", flush=True)
+        return linhas
+    print(f"Estudo: {len(estudo)} vagas de estudo gravadas fora do garimpo.", flush=True)
+    return ficam
 
 
 SENIOR = re.compile(r"\b(senior|sr\.?|iii)\b", re.IGNORECASE)
@@ -434,6 +506,7 @@ def main():
     novas_vagas = []        # registros completos (inserir)
     vistas_de_novo = []     # registros parciais (atualizar so colunas do robo)
     saida_vagas = []
+    estudo_gupy = []        # vagas de estudo (garimpo_estudo)
     cortadas_porta1 = []    # porta 1: (motivo, titulo, empresa, local) das que nao foram gravadas
 
     for jid, item in vagas_por_id.items():
@@ -499,6 +572,11 @@ def main():
 
         existente = banco_vagas.get(chave)
         nova = existente is None
+        if nova and passou and tema_estudo(v.get("name") or ""):
+            # estudo: grava fora do garimpo (sem IA, sem candidatura, sem aviso)
+            estudo_gupy.append(linha_estudo(vaga_para_linha(dados_robo), tema_estudo(v.get("name") or ""),
+                                            executado_em.astimezone(timezone.utc).isoformat()))
+            continue
         if nova:
             tarde = publicado is not None and any(ini <= publicado < fim for ini, fim in periodos_anteriores)
             registro = {
@@ -568,6 +646,12 @@ def main():
                 cont["encerradas"] += 1
 
     # --- Gravacao no Supabase (vagas -> candidaturas -> execucao) ---
+    if estudo_gupy:
+        try:
+            gravar_estudo(banco, estudo_gupy)
+            print(f"Estudo: {len(estudo_gupy)} vagas de estudo gravadas fora do garimpo.", flush=True)
+        except Exception as e:
+            print(f"Estudo: falhou ao gravar {len(estudo_gupy)} vagas ({e}).", flush=True)
     banco.upsert("garimpo_vagas", [vaga_para_linha(r) for r in novas_vagas])
     campos_atualizacao = list(dados_robo_campos()) + [
         "termos_busca", "consulta_local", "vezes_vista", "ultimo_visto_ciclo_brt", "ultimo_visto_em_brt",

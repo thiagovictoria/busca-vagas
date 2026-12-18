@@ -18,7 +18,7 @@ from bs4 import BeautifulSoup
 
 from alertas import alertar, resolver
 from banco import Supabase, filtro_em
-from coletar_vagas import BRT, cargo_fora_do_perfil, separar_porta1, normalizar
+from coletar_vagas import BRT, cargo_fora_do_perfil, separar_porta1, separar_estudo, normalizar
 from greenhouse_coletar import HORARIOS_DO_DIA, classificar_local, termos_do_titulo
 
 BASE = "https://jobs.i-hunter.com"
@@ -245,6 +245,7 @@ def main():
                 print("  -", _texto(card.select_one("h1.panel-title")))
         return 0 if listagem_completa else 1
 
+    novas = separar_estudo(banco, novas)   # estudo: vagas de dados/ML/IA vao para garimpo_estudo
     if novas:
         banco.upsert("garimpo_vagas", novas)
         banco.upsert("garimpo_candidaturas", [{"chave_unica": v["chave_unica"], "status": "nova"} for v in novas],
