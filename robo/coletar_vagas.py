@@ -232,13 +232,26 @@ def gravar_estudo(banco, linhas):
         banco.upsert("garimpo_estudo", linhas)
 
 
+def temas_no_estudo(banco):
+    """{chave_unica: tema} do que ja esta em garimpo_estudo (inclui as que voce mandou para la pelo painel)."""
+    try:
+        return {x["chave_unica"]: x.get("tema") for x in banco.selecionar("garimpo_estudo", "chave_unica,tema")}
+    except Exception as e:
+        print(f"Estudo: nao consegui ler a tabela ({e}).", flush=True)
+        return {}
+
+
 def separar_estudo(banco, linhas):
     """Tira das linhas novas as de estudo e as grava em garimpo_estudo. -> linhas que seguem para o garimpo.
+    Vaga que ja esta no estudo (regra do titulo ou mandada pelo painel) fica la, mesmo sem termo no titulo.
     Se a gravacao falhar, nada e desviado (as vagas seguem para o garimpo como antes)."""
     agora = datetime.now(timezone.utc).isoformat()
+    no_estudo = temas_no_estudo(banco)
     estudo, ficam = [], []
     for l in linhas:
-        tema = tema_estudo(l.get("titulo"))
+        tema = no_estudo.get(l.get("chave_unica")) or tema_estudo(l.get("titulo"))
+        if not tema and l.get("chave_unica") in no_estudo:
+            tema = "IA"
         if tema:
             estudo.append(linha_estudo(l, tema, agora))
         else:
@@ -508,6 +521,7 @@ def main():
     vistas_de_novo = []     # registros parciais (atualizar so colunas do robo)
     saida_vagas = []
     estudo_gupy = []        # vagas de estudo (garimpo_estudo)
+    temas_estudo = temas_no_estudo(banco)   # vagas ja no estudo ficam la (inclui as mandadas pelo painel)
     cortadas_porta1 = []    # porta 1: (motivo, titulo, empresa, local) das que nao foram gravadas
 
     for jid, item in vagas_por_id.items():
@@ -573,9 +587,10 @@ def main():
 
         existente = banco_vagas.get(chave)
         nova = existente is None
-        if nova and passou and tema_estudo(v.get("name") or ""):
+        tema_e = temas_estudo.get(chave) or tema_estudo(v.get("name") or "")
+        if nova and passou and tema_e:
             # estudo: grava fora do garimpo (sem IA, sem candidatura, sem aviso)
-            estudo_gupy.append(linha_estudo(vaga_para_linha(dados_robo), tema_estudo(v.get("name") or ""),
+            estudo_gupy.append(linha_estudo(vaga_para_linha(dados_robo), tema_e,
                                             executado_em.astimezone(timezone.utc).isoformat()))
             continue
         if nova:
