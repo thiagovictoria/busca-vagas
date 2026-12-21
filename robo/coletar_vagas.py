@@ -91,6 +91,7 @@ CARGO_FORA = ["lead", "tech lead", "qa", "arquiteto", "arquiteta", "arquiteto(a)
               "assistente", "auxiliar", "estagio", "estagiario", "estagiaria", "aprendiz",
               "atendente", "atendentes", "administrativo", "administrativa",
               "aeronauta", "aeronautas",
+              "coordenador", "coordenadora", "coordenadores", "coordenadoras", "coordinator",
               # financeiro operacional / contabil / fiscal
               "contas a receber", "contas a pagar", "cobranca", "faturamento", "tesouraria", "credito e cobranca",
               "contabil", "contabilidade", "fiscal",
