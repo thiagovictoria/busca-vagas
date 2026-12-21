@@ -188,7 +188,7 @@ def separar_porta1(linhas):
 ESTUDO_TEMAS = [
     ("Ciência de dados", ["cientista de dados", "ciencia de dados", "data scientist", "data science"]),
     ("Engenharia de dados", ["engenheiro de dados", "engenheira de dados", "engenheiro a de dados", "engenharia de dados",
-                             "data engineer", "data engineering", "dataops"]),
+                             "data engineer", "data engineering", "data platform engineer", "data platform engineering", "dataops"]),
     ("Machine learning", ["machine learning", "aprendizado de maquina", "ml engineer", "mlops"]),
     ("IA", ["ai engineer", "engenheiro de ia", "engenheira de ia", "engenheiro de inteligencia artificial",
             "inteligencia artificial", "ia generativa", "generative ai", "genai", "llm", "prompt engineer"]),
