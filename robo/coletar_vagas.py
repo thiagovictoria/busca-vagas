@@ -108,7 +108,7 @@ CARGO_FORA = ["lead", "tech lead", "qa", "arquiteto", "arquiteta", "arquiteto(a)
               # obras / engenharia civil ("planejamento" sozinho continua passando: planejamento financeiro e economico)
               "planejamento de obras", "coordenador de obras", "coordenadora de obras", "engenharia civil",
               # desenvolvimento de software ("software" sozinho continua passando: pode citar dados no titulo)
-              "software engineer", "engenheiro de software", "engenheira de software",
+              "software engineer", "engenheiro de software", "engenheira de software", "engenheiro(a) de software",
               "desenvolvedor de software", "desenvolvedora de software",
               # supervisao de operacoes / logistica / seguranca ("supervisor" sozinho continua passando: supervisor de BI/dados)
               "supervisor de operacoes", "operacoes logisticas", "supervisor de logistica", "supervisor de seguranca",
