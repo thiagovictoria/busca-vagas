@@ -90,6 +90,7 @@ CARGO_FORA = ["lead", "tech lead", "qa", "arquiteto", "arquiteta", "arquiteto(a)
               # nivel abaixo do perfil
               "assistente", "auxiliar", "estagio", "estagiario", "estagiaria", "aprendiz",
               "atendente", "atendentes", "administrativo", "administrativa",
+              "aeronauta", "aeronautas",
               # financeiro operacional / contabil / fiscal
               "contas a receber", "contas a pagar", "cobranca", "faturamento", "tesouraria", "credito e cobranca",
               "contabil", "contabilidade", "fiscal",
