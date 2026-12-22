@@ -93,6 +93,7 @@ CARGO_FORA = ["lead", "tech lead", "qa", "arquiteto", "arquiteta", "arquiteto(a)
               "aeronauta", "aeronautas",
               "coordenador", "coordenadora", "coordenadores", "coordenadoras", "coordinator",
               "tecnico", "tecnica", "tecnicos", "tecnicas",
+              "controller", "controllers", "controler",
               "consultor de vendas", "consultora de vendas", "consultor(a) de vendas", "analista de vendas",
               "analista comercial vendas", "analista comercial de vendas", "analista comercial (vendas)",
               "analista comercial / vendas", "analista comercial - vendas", "analista comercial | vendas",
