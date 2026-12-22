@@ -92,6 +92,11 @@ CARGO_FORA = ["lead", "tech lead", "qa", "arquiteto", "arquiteta", "arquiteto(a)
               "atendente", "atendentes", "administrativo", "administrativa",
               "aeronauta", "aeronautas",
               "coordenador", "coordenadora", "coordenadores", "coordenadoras", "coordinator",
+              "tecnico", "tecnica", "tecnicos", "tecnicas",
+              "consultor de vendas", "consultora de vendas", "consultor(a) de vendas", "analista de vendas",
+              "analista comercial vendas", "analista comercial de vendas", "analista comercial (vendas)",
+              "analista comercial / vendas", "analista comercial - vendas", "analista comercial | vendas",
+              "analista de atendimento vendas",
               # financeiro operacional / contabil / fiscal
               "contas a receber", "contas a pagar", "cobranca", "faturamento", "tesouraria", "credito e cobranca",
               "contabil", "contabilidade", "fiscal",
