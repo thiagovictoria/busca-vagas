@@ -91,7 +91,7 @@ CARGO_FORA = ["lead", "tech lead", "qa", "arquiteto", "arquiteta", "arquiteto(a)
               "assistente", "auxiliar", "estagio", "estagiario", "estagiaria", "aprendiz",
               "atendente", "atendentes", "administrativo", "administrativa",
               "aeronauta", "aeronautas",
-              "coordenador", "coordenadora", "coordenadores", "coordenadoras", "coordinator",
+              "coordenador", "coordenadora", "coordenadores", "coordenadoras", "coordinator", "coordenacao", "coordenacoes",
               "tecnico", "tecnica", "tecnicos", "tecnicas",
               "controller", "controllers", "controler",
               "director", "directors", "pmo",
