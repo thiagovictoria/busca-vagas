@@ -95,7 +95,7 @@ CARGO_FORA = ["lead", "tech lead", "qa", "arquiteto", "arquiteta", "arquiteto(a)
               "tecnico", "tecnica", "tecnicos", "tecnicas",
               "controller", "controllers", "controler",
               "director", "directors", "pmo", "gis",
-              "analista comercial de retencao", "comercial de retencao", "televendas",
+              "analista comercial de retencao", "comercial de retencao", "televendas", "inside sales",
               "banco de talentos", "banco de talento", "cadastro reserva", "banco de curriculos",
               "consultor sap", "consultora sap", "consultor(a) sap",
               "analista de fechamento", "analista de fechamentos", "fechamento contabil", "fechamento financeiro",
