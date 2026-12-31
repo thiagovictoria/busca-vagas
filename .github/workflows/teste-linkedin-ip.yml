@@ -1,0 +1,14 @@
+name: Teste · LinkedIn aceita o IP do GitHub? (sem gravar nada)
+on:
+  workflow_dispatch:
+jobs:
+  teste:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install curl_cffi
+      - run: python robo/teste_linkedin_ip.py
