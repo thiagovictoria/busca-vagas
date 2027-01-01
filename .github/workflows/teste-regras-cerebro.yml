@@ -1,10 +1,13 @@
-name: Teste · Nota de match com as regras do cerebro (sem gravar nada)
+name: Teste · Regras do cerebro (sem gravar nada)
 on:
   workflow_dispatch:
     inputs:
       ref:
         description: "Branch a testar"
-        default: "etapa1-regras-cerebro"
+        default: "main"
+      script:
+        description: "Script de teste (em robo/)"
+        default: "teste_regras_cerebro.py"
 jobs:
   teste:
     runs-on: ubuntu-latest
@@ -17,7 +20,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
-      - run: python robo/teste_regras_cerebro.py
+      - run: python robo/${{ inputs.script }}
         env:
           SUPABASE_URL: https://mjayohnvehotudjdmbwt.supabase.co
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
