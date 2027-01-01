@@ -1,0 +1,13 @@
+-- Carga inicial das regras R1-R9 em cerebro.criterios (23 chaves, carga por cerebro_criterio_registrar,
+-- valores extraidos do codigo: robo/termos.py, coletar_vagas.py, match.py, repetidas.py, avisar.py).
+-- Chaves: cargos.{busca,peneira,barrados,alvo,senioridade}, local.{cidades,remoto}, contrato.{aceitos,regra_ia},
+-- coleta.{tipos_contrato_gupy,janela_horas}, repetidas.janela_dias, estudo.{temas,sinais_palavras,sinais_raizes},
+-- match.{pesos,faixas,teto_eliminatorio,salario_minimo,area_max_financeiro_operacional,limites,nao_interessa},
+-- muse.nota_minima_candidatura. Decisoes novas ja incluidas: auditor/auditora barrados; analista de pricing e
+-- analista comercial nos cargos-alvo; repetidas em 45 dias; "vendas/comercial" virou "venda operacional".
+--
+-- R10 (migration cerebro_r10_objetivo_ingles_perfil_match):
+--  - fatos.objetivo_foco reescrito (Dados, BI, Economia, Financeiro/FP&A, Pricing e Comercial (analise); junior, pleno, senior)
+--  - fatos.idioma_ingles unificado (B2; intermediario/avancado exigido = atendido; fluente/nativo so desconta; formularios: "Avancado")
+--  - fatos.objetivo_criterio removido (e o vetor dele)
+--  - public.cerebro_perfil_match(): deixa de enviar 'regime' a IA e passa a enviar 'idioma_ingles'
