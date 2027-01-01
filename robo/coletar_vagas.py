@@ -233,10 +233,22 @@ ESTUDO_CAMPOS = ["chave_unica", "plataforma", "id_externo", "titulo", "empresa",
                  "senioridade_titulo"]
 
 
+# etiquetas por descricao (uma vaga pode ter varias; o tema continua sendo o do titulo)
+ESTUDO_ETIQUETAS = [
+    ("Machine learning", re.compile(r"machine learning|aprendizado de maquina|\bmlops\b|\bml engineer|\bml\b")),
+]
+
+
+def etiquetas_estudo(titulo, descricao):
+    t = normalizar(f"{titulo or ''} {descricao or ''}")
+    return [nome for nome, rx in ESTUDO_ETIQUETAS if rx.search(t)]
+
+
 def linha_estudo(linha, tema, agora):
     """Linha (formato do banco, como as das coletas) -> linha da tabela garimpo_estudo."""
     out = {c: linha.get(c) for c in ESTUDO_CAMPOS}
     out["tema"] = tema
+    out["tags"] = etiquetas_estudo(linha.get("titulo"), linha.get("descricao"))
     out["ultimo_visto_em"] = agora
     return out
 

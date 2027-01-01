@@ -51,6 +51,20 @@ TERMOS_TODOS = [
     ("intelligence", False, True),
     # comercial
     ("analista comercial", True, True),
+    # estudo (machine learning e IA): so passam na peneira para cair na aba de estudo (ver ESTUDO_TEMAS)
+    ("machine learning", True, True),
+    ("aprendizado de maquina", False, True),
+    ("ml engineer", False, True),
+    ("mlops", False, True),
+    ("ai engineer", False, True),
+    ("engenheiro de ia", False, True),
+    ("engenheira de ia", False, True),
+    ("inteligencia artificial", False, True),
+    ("ia generativa", False, True),
+    ("generative ai", False, True),
+    ("genai", False, True),
+    (" llm ", False, True),
+    ("prompt engineer", False, True),
 ]
 
 
