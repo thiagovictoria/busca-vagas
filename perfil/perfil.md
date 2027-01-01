@@ -1,7 +1,8 @@
 # Perfil do candidato (usado pela IA para dar nota de match)
 
-Versao do perfil: 1 (24/11/2026)
+Versao do perfil: 2 (01/01/2027)
 <!-- Ao editar este arquivo, aumente o numero acima (2, 3...). So as vagas NOVAS usam a versao nova. -->
+<!-- Desde a versao 2, o robo usa deste arquivo so as REGRAS (Preferencias, Idiomas, Vagas que NAO interessam); quem voce e (habilidades, experiencia, formacao) vem do cerebro no Supabase. Se o cerebro falhar, usa o arquivo inteiro. -->
 
 ## Resumo
 Economista (Ibmec-RJ, 2011) com experiência em análise de dados, BI, ETL, KPIs, dashboards,

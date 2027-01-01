@@ -167,9 +167,50 @@ def ler_perfil():
     return texto, numero
 
 
-def versao_perfil(texto, numero):
+def versao_perfil(texto, numero, origem="md"):
     codigo = hashlib.sha256(texto.encode("utf-8")).hexdigest()[:10]
-    return f"c{VERSAO_CRITERIOS}-p{numero}-{codigo}"
+    marca = "cb" if origem == "cerebro" else ""
+    return f"c{VERSAO_CRITERIOS}-p{numero}-{marca}{codigo}"
+
+
+# Partes do perfil.md que sao REGRAS do garimpo (ficam no arquivo). O resto (quem voce e: habilidades com nivel,
+# experiencia, formacao, premios, projetos) vem do cerebro no Supabase, que o Muse e voce mantem atualizado.
+SECOES_REGRAS = ("Preferências", "Idiomas", "Vagas que NÃO interessam")
+
+
+def regras_do_perfil_md(texto):
+    """So as secoes de regras do perfil.md (mais o titulo)."""
+    texto = re.sub(r"<!--.*?-->\n?", "", texto, flags=re.S)
+    partes = re.split(r"(?m)^(?=## )", texto)
+    manter = [partes[0]] + [p for p in partes[1:]
+                            if any(p[3:].split("\n", 1)[0].strip().startswith(x) for x in SECOES_REGRAS)]
+    return "".join(manter).strip() + "\n"
+
+
+def perfil_do_cerebro(banco):
+    """Texto do candidato montado pelo cerebro (funcao cerebro_perfil_match); None se nao der."""
+    try:
+        resp = banco.sessao.post(f"{banco.base}/rpc/cerebro_perfil_match", json={}, timeout=60)
+        if resp.status_code != 200:
+            raise RuntimeError(f"HTTP {resp.status_code}: {resp.text[:200]}")
+        texto = resp.json()
+        if not isinstance(texto, str) or len(texto) < 500:
+            raise RuntimeError("texto do cerebro vazio ou curto demais")
+        return texto.strip()
+    except Exception as e:
+        print(f"Cerebro indisponivel para o perfil ({e}); usando o perfil.md inteiro.", flush=True)
+        return None
+
+
+def perfil_para_match(banco):
+    """-> (texto, numero, origem). origem 'cerebro' (regras do md + cerebro) ou 'md' (arquivo inteiro).
+    Padrao: arquivo inteiro (md). Para usar o cerebro: variavel PERFIL_FONTE=cerebro."""
+    md, numero = ler_perfil()
+    if os.environ.get("PERFIL_FONTE", "md").lower() != "md":
+        cb = perfil_do_cerebro(banco)
+        if cb:
+            return regras_do_perfil_md(md) + "\n" + cb + "\n", numero, "cerebro"
+    return md, numero, "md"
 
 
 def resultado_sem_ia_local(v):
@@ -286,9 +327,9 @@ def main():
     parser.add_argument("--plataforma", default="gupy", help="avalia so as vagas desta plataforma (gupy, solides, greenhouse, ashby, lever, indeed, firjan)")
     opcoes = parser.parse_args()
 
-    perfil, numero = ler_perfil()
-    versao = versao_perfil(perfil, numero)
     banco = Supabase()
+    perfil, numero, origem_perfil = perfil_para_match(banco)
+    versao = versao_perfil(perfil, numero, origem_perfil)
 
     # Antes de gastar IA: junta as repetidas entre plataformas (a copia herda a nota da original)
     try:

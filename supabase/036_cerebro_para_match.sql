@@ -1,0 +1,3 @@
+-- cerebro_perfil_match(): texto do candidato (habilidades com nivel, experiencia, formacao, premios, projetos) montado do schema
+-- cerebro, para a nota de match. So a chave de servico (robo) executa. painel_habilidades() ja existia (painel logado le so as
+-- habilidades nao sensiveis). Definicao completa: ver a funcao no banco (public.cerebro_perfil_match).
