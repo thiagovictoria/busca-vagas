@@ -213,12 +213,35 @@ SINAIS_FOCO_RAIZES = ["financeir", "financial", "economi", "planejamento", "plan
 
 
 # ---------------------------------------------------------------------------------------------------
-# MODO SOMBRA (fase 1): as listas acima ainda sao as que decidem. A cada execucao, confere se sao iguais as do
-# cerebro (tabela criterios) e AVISA no Telegram se houver diferenca. Depois de 1 dia sem aviso, a fonte passa
-# a ser o cerebro e as listas saem do codigo. Desligar a conferencia: FASE1_SOMBRA=0.
+# FASE 1 x CEREBRO. FASE1_FONTE=codigo (padrao): as listas acima decidem e o cerebro so e conferido (modo sombra:
+# avisa no Telegram se forem diferentes). FASE1_FONTE=cerebro: as listas do cerebro SUBSTITUEM as do codigo
+# (no lugar, antes de qualquer coletor usa-las); se o cerebro e a ultima copia falharem, a coleta PARA e avisa.
+# Desligar so a conferencia: FASE1_SOMBRA=0.
 # ---------------------------------------------------------------------------------------------------
-def _conferir_fase1_com_cerebro():
-    if os.environ.get("FASE1_SOMBRA", "1") == "0" or not os.environ.get("SUPABASE_URL"):
+def _aplicar_fase1_do_cerebro(c):
+    """Troca, NO LUGAR, as listas do codigo pelas do cerebro e refaz o que depende delas."""
+    import termos as _t
+    global TIPOS_CONTRATO, NOMES_CIDADES
+    _t.TERMOS_BUSCA[:] = c["cargos.busca"]
+    _t.TERMOS_TITULO[:] = c["cargos.peneira"]
+    CARGO_FORA[:] = c["cargos.barrados"]
+    _CARGO_FORA_RE[:] = [(x, re.compile(r"(?<![a-z0-9])" + re.escape(x) + r"(?![a-z0-9])"))
+                         for x in sorted(CARGO_FORA, key=len, reverse=True)]
+    CIDADES_ALVO[:] = [tuple(x) for x in c["local.cidades"]]
+    CIDADES_PERMITIDAS.clear()
+    CIDADES_PERMITIDAS.update(x[3] for x in CIDADES_ALVO)
+    NOMES_CIDADES = ", ".join(x[0] for x in CIDADES_ALVO)
+    CONSULTAS[:] = [{"tag": _TAG.get(x[3], x[3].replace(" ", "-")), "state": x[2], "city": x[0], "workplaceTypes": None}
+                    for x in CIDADES_ALVO] + [{"tag": "remoto", "state": None, "city": None, "workplaceTypes": "remote"}]
+    TIPOS_CONTRATO = ",".join(k for k, _ in c["coleta.tipos_contrato_gupy"])
+    ESTUDO_TEMAS[:] = [(nome, list(termos)) for nome, termos in c["estudo.temas"]]
+    SINAIS_FOCO_PALAVRAS[:] = c["estudo.sinais_palavras"]
+    SINAIS_FOCO_RAIZES[:] = c["estudo.sinais_raizes"]
+
+
+def _fase1_cerebro():
+    fonte = os.environ.get("FASE1_FONTE", "codigo")
+    if fonte != "cerebro" and (os.environ.get("FASE1_SOMBRA", "1") == "0" or not os.environ.get("SUPABASE_URL")):
         return
     try:
         import criterios
@@ -226,11 +249,25 @@ def _conferir_fase1_com_cerebro():
         import termos as _t
         banco = Supabase()
         try:
-            c, _ = criterios.carregar_fase1(banco)
+            c, origem = criterios.carregar_fase1(banco)
         except criterios.CriteriosIndisponiveis as e:
+            if fonte == "cerebro":
+                print(f"PARADO: cerebro e copia indisponiveis ({e}).", flush=True)
+                alertar("fase1_fora", "🛑 Garimpo: a coleta PAROU porque nao consegui ler as listas da fase 1 no cerebro "
+                        "nem a copia guardada.", horas=1)
+                sys.exit(1)
             print(f"SOMBRA: cerebro e copia indisponiveis ({e}); a coleta segue pelas listas do codigo.", flush=True)
             alertar("fase1_sombra_fora", "⚠️ Garimpo (modo sombra): nao consegui ler as listas da fase 1 no cerebro nem a "
                     "copia guardada. A coleta segue normal, pelo codigo.", horas=24)
+            return
+        if fonte == "cerebro":
+            _aplicar_fase1_do_cerebro(c)
+            print(f"FASE 1: listas lidas do {'cerebro' if origem == 'cerebro' else 'ultima COPIA guardada (cerebro fora)'}.", flush=True)
+            if origem == "copia":
+                alertar("fase1_copia", "⚠️ Garimpo: cerebro fora do ar; a fase 1 usou a ultima copia guardada.", horas=24)
+            else:
+                resolver("fase1_copia", "Garimpo: a fase 1 voltou a ler direto do cerebro.")
+            resolver("fase1_fora", "Garimpo: a fase 1 voltou a ler o cerebro.")
             return
         dif = criterios.diferencas_fase1(c, {
             "busca": _t.TERMOS_BUSCA, "peneira": _t.TERMOS_TITULO, "barrados": CARGO_FORA, "cidades": CIDADES_ALVO,
@@ -244,11 +281,16 @@ def _conferir_fase1_com_cerebro():
             print("SOMBRA: listas da fase 1 iguais as do cerebro.", flush=True)
             resolver("fase1_sombra_diferenca", "Garimpo (modo sombra): as listas da fase 1 voltaram a ficar iguais.")
             resolver("fase1_sombra_fora", "Garimpo (modo sombra): o cerebro voltou a responder.")
-    except Exception as e:  # a conferencia nunca derruba a coleta
+    except SystemExit:
+        raise
+    except Exception as e:
+        if fonte == "cerebro":   # com o cerebro como fonte, erro inesperado tambem PARA (nunca roda com lista incerta)
+            print(f"PARADO: falha inesperada ao ler a fase 1 do cerebro: {e}", flush=True)
+            sys.exit(1)
         print(f"SOMBRA: conferencia falhou (segue sem ela): {e}", flush=True)
 
 
-_conferir_fase1_com_cerebro()
+_fase1_cerebro()
 
 
 def _titulo_normalizado(titulo):
