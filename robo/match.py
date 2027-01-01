@@ -1,5 +1,5 @@
 """
-Match com IA: da uma nota de 0 a 100 para cada vaga. O candidato vem do cerebro (Supabase, schema cerebro); as regras (preferencias, ingles, vagas que nao interessam) vem de perfil/perfil.md.
+Match com IA: da uma nota de 0 a 100 para cada vaga. O candidato E as regras (cargos-alvo, locais, salario, pesos, vagas que nao interessam...) vem do cerebro (Supabase, schema cerebro). Se o cerebro cair, usa a ultima copia boa; se nem ela existir, para e avisa no Telegram.
 
 Quais vagas: todas as que AINDA NAO foram avaliadas (match_avaliado_em vazio), abertas ou ja
 encerradas. Cada vaga e avaliada UMA unica vez: mudar o perfil ou os criterios vale so para as
@@ -37,24 +37,20 @@ from alertas import alertar, resolver
 from coletar_vagas import NOMES_CIDADES
 from avisar import avisar_novas
 from banco import Supabase, filtro_em
+import criterios as cerebro_regras
 
 PASTA_RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ARQUIVO_PERFIL = os.path.join(PASTA_RAIZ, "perfil", "perfil.md")
 BASE_URL_PADRAO = "https://generativelanguage.googleapis.com/v1beta/openai"
-SALARIO_MINIMO = 6000
-TETO_ELIMINATORIO = 40
-MAX_VAGAS_POR_EXECUCAO = 40
-# Tempo maximo dando notas numa execucao (a IA leva ~10-40 s por vaga). Passou disso, para, avisa no
-# Telegram o que ja tem nota e deixa o resto para a proxima coleta (o workflow tem limite de 20 min).
-MAX_MINUTOS_IA = float(os.environ.get("MATCH_MAX_MINUTOS", "10"))
-VERSAO_CRITERIOS = "1"  # aumente ao alterar os criterios/regras abaixo (vale so para vagas novas)
+VERSAO_CRITERIOS = "2"  # aumente ao alterar os criterios/regras abaixo (vale so para vagas novas)
 
-CRITERIOS = {
-    "tecnico": (35, "Ferramentas e competencias tecnicas exigidas x as do candidato"),
-    "area": (25, "Area e atividades do dia a dia x experiencia e interesses do candidato"),
-    "senioridade": (15, "Nivel de senioridade e responsabilidades x trajetoria do candidato"),
-    "requisitos": (15, "Formacao, certificacoes, idiomas e requisitos obrigatorios"),
-    "local": (10, "Local, modelo de trabalho (presencial/hibrido/remoto) e tipo de contrato"),
+# Os PESOS de cada criterio vem do cerebro (match.pesos); aqui so o que cada um mede.
+DESCRICOES = {
+    "tecnico": "Ferramentas e competencias tecnicas exigidas x as do candidato",
+    "area": "Area e atividades do dia a dia x experiencia e interesses do candidato",
+    "senioridade": "Nivel de senioridade e responsabilidades x trajetoria do candidato",
+    "requisitos": "Formacao, certificacoes, idiomas e requisitos obrigatorios",
+    "local": "Local, modelo de trabalho (presencial/hibrido/remoto) e tipo de contrato",
 }
 RECOMENDACOES_IA = ("candidatar", "avaliar", "pular")
 TIPOS_CONTRATO = {"vacancy_type_effective": "CLT", "vacancy_legal_entity": "PJ"}
@@ -187,40 +183,24 @@ def regras_do_perfil_md(texto):
     return "".join(manter).strip() + "\n"
 
 
-def perfil_do_cerebro(banco):
-    """Texto do candidato montado pelo cerebro (funcao cerebro_perfil_match); None se nao der."""
-    try:
-        resp = banco.sessao.post(f"{banco.base}/rpc/cerebro_perfil_match", json={}, timeout=60)
-        if resp.status_code != 200:
-            raise RuntimeError(f"HTTP {resp.status_code}: {resp.text[:200]}")
-        texto = resp.json()
-        if not isinstance(texto, str) or len(texto) < 500:
-            raise RuntimeError("texto do cerebro vazio ou curto demais")
-        return texto.strip()
-    except Exception as e:
-        print(f"Cerebro indisponivel para o perfil ({e}); usando o perfil.md inteiro.", flush=True)
-        return None
+def perfil_para_match(banco, regras):
+    """-> (texto, numero, origem, fonte). Regras e candidato vem do cerebro (ou da ultima copia boa).
+    Para forcar o perfil.md inteiro (so para comparacao): variavel PERFIL_FONTE=md."""
+    if os.environ.get("PERFIL_FONTE", "cerebro").lower() == "md":
+        md, numero = ler_perfil()
+        return md, numero, "md", "md"
+    candidato, fonte = cerebro_regras.perfil_do_cerebro(banco)
+    return regras.texto() + "\n" + candidato + "\n", "0", "cerebro", fonte
 
 
-def perfil_para_match(banco):
-    """-> (texto, numero, origem). origem 'cerebro' (regras do md + cerebro) ou 'md' (arquivo inteiro).
-    Padrao: cerebro (regras do md + cerebro; se falhar, md inteiro). Para forcar o arquivo inteiro: variavel PERFIL_FONTE=md."""
-    md, numero = ler_perfil()
-    if os.environ.get("PERFIL_FONTE", "cerebro").lower() != "md":
-        cb = perfil_do_cerebro(banco)
-        if cb:
-            return regras_do_perfil_md(md) + "\n" + cb + "\n", numero, "cerebro"
-    return md, numero, "md"
-
-
-def resultado_sem_ia_local(v):
+def resultado_sem_ia_local(v, regras):
     motivo = v.get("motivo_descarte") or ""
     if motivo.startswith("cargo"):
         termo = motivo.split(":", 1)[-1].strip()
         return {
             "nota_match": 0,
             "motivo_match": f"Cargo fora do perfil: o titulo tem o termo excluido \"{termo}\".",
-            "match_criterios": {k: 0 for k in CRITERIOS},
+            "match_criterios": {k: 0 for k in regras.criterios},
             "match_pontos_fortes": [],
             "match_lacunas": [],
             "match_recomendacao": "eliminado",
@@ -230,7 +210,7 @@ def resultado_sem_ia_local(v):
     return {
         "nota_match": 0,
         "motivo_match": f"Vaga fora dos locais aceitos ({NOMES_CIDADES} ou remoto): {local}.",
-        "match_criterios": {k: 0 for k in CRITERIOS},
+        "match_criterios": {k: 0 for k in regras.criterios},
         "match_pontos_fortes": [],
         "match_lacunas": [],
         "match_recomendacao": "eliminado",
@@ -238,9 +218,9 @@ def resultado_sem_ia_local(v):
     }
 
 
-def montar_instrucoes(perfil):
-    linhas = "\n".join(f"- {k} (0 a {m}): {d}" for k, (m, d) in CRITERIOS.items())
-    chaves = ", ".join(f'"{k}": 0' for k in CRITERIOS)
+def montar_instrucoes(perfil, regras):
+    linhas = "\n".join(f"- {k} (0 a {m}): {d}" for k, (m, d) in regras.criterios.items())
+    chaves = ", ".join(f'"{k}": 0' for k in regras.criterios)
     return INSTRUCOES.format(criterios=linhas, chaves=chaves, perfil=perfil)
 
 
@@ -261,15 +241,14 @@ def texto_vaga(v):
     )
 
 
-AREA_MAX_FIN_OP = 10   # de 25
 MOTIVO_FIN_OP = "Rotina financeira operacional (contas a pagar/receber, cobrança, conciliação, tesouraria)"
 
 
-def calcular(resposta, vaga):
+def calcular(resposta, vaga, regras):
     """Valida a resposta da IA e calcula a nota final."""
     brutos = resposta.get("criterios") or {}
     criterios = {}
-    for k, (maximo, _) in CRITERIOS.items():
+    for k, (maximo, _) in regras.criterios.items():
         try:
             criterios[k] = max(0, min(maximo, int(round(float(brutos.get(k, 0))))))
         except (TypeError, ValueError):
@@ -280,22 +259,22 @@ def calcular(resposta, vaga):
     if isinstance(eliminatorio, str) and eliminatorio.strip().lower() in ("", "null", "none", "nenhum"):
         eliminatorio = None
     salario_max = vaga.get("salario_max")
-    if salario_max and float(salario_max) < SALARIO_MINIMO:
+    if salario_max and float(salario_max) < regras.salario_minimo:
         eliminatorio = (eliminatorio + "; " if eliminatorio else "") + \
-            f"salario maximo informado (R$ {int(float(salario_max)):,}) abaixo do minimo de R$ {SALARIO_MINIMO:,}".replace(",", ".")
+            f"salario maximo informado (R$ {int(float(salario_max)):,}) abaixo do minimo de R$ {int(regras.salario_minimo):,}".replace(",", ".")
     if eliminatorio:
-        nota = min(nota, TETO_ELIMINATORIO)
+        nota = min(nota, regras.teto_eliminatorio)
 
     # Rotina financeira operacional (contas a pagar/receber, cobranca...): o perfil nao quer.
     # So elimina com a IA marcando E nota baixa em "area" (vagas mistas, com BI de verdade, seguem).
     fin_op = resposta.get("financeiro_operacional")
     fin_op = fin_op is True or str(fin_op).strip().lower() in ("true", "sim", "1")
-    if fin_op and criterios.get("area", 99) <= AREA_MAX_FIN_OP and not eliminatorio:
+    if fin_op and criterios.get("area", 99) <= regras.area_max_fin_op and not eliminatorio:
         eliminatorio = MOTIVO_FIN_OP
 
     recomendacao = resposta.get("recomendacao")
     if recomendacao not in RECOMENDACOES_IA:
-        recomendacao = "candidatar" if nota >= 70 else ("avaliar" if nota >= 50 else "pular")
+        recomendacao = "candidatar" if nota >= regras.faixa_candidatar else ("avaliar" if nota >= regras.faixa_avaliar else "pular")
     if eliminatorio:
         recomendacao = "eliminado"
 
@@ -323,12 +302,28 @@ COLUNAS = ("chave_unica,plataforma,titulo,empresa,descricao,cidade,estado,modali
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--limite", type=int, default=MAX_VAGAS_POR_EXECUCAO)
+    parser.add_argument("--limite", type=int, default=None, help="padrao: o limite do cerebro (match.limites)")
     parser.add_argument("--plataforma", default="gupy", help="avalia so as vagas desta plataforma (gupy, solides, greenhouse, ashby, lever, indeed, firjan)")
     opcoes = parser.parse_args()
 
     banco = Supabase()
-    perfil, numero, origem_perfil = perfil_para_match(banco)
+    try:
+        c, fonte_regras = cerebro_regras.carregar(banco)
+        regras = cerebro_regras.Regras(c, DESCRICOES)
+        perfil, numero, origem_perfil, fonte_perfil = perfil_para_match(banco, regras)
+    except cerebro_regras.CriteriosIndisponiveis as e:
+        print(f"PARADO: nao consegui ler as regras nem a ultima copia guardada: {e}", flush=True)
+        alertar("cerebro_fora", "🛑 Garimpo parado na fase 2: nao consegui ler as regras no cerebro nem a ultima copia "
+                                f"guardada. Nenhuma vaga e avaliada ate isso voltar.\n{str(e)[:250]}", horas=3)
+        return 1
+    if "copia" in (fonte_regras, fonte_perfil):
+        alertar("cerebro_copia", "⚠️ Garimpo: o cerebro nao respondeu; a fase 2 usou a ultima copia boa das regras.", horas=24)
+    else:
+        resolver("cerebro_fora", "Garimpo: o cerebro voltou a responder.")
+        resolver("cerebro_copia", "Garimpo: o cerebro voltou a responder.")
+    if opcoes.limite is None:
+        opcoes.limite = regras.max_vagas
+    max_minutos_ia = float(os.environ.get("MATCH_MAX_MINUTOS") or regras.max_minutos_ia)
     versao = versao_perfil(perfil, numero, origem_perfil)
 
     # Antes de gastar IA: junta as repetidas entre plataformas (a copia herda a nota da original)
@@ -359,22 +354,22 @@ def main():
     if any(v.get("passou_filtro") for v in vagas):
         ia = ClienteIA()
         print(f"Modelo: {ia.modelo}\n")
-    sistema = montar_instrucoes(perfil)
+    sistema = montar_instrucoes(perfil, regras)
 
     ok, falhas = 0, 0
     avaliadas = []
     inicio_ia = time.monotonic()
     for i, v in enumerate(vagas, start=1):
-        if v.get("passou_filtro") and (time.monotonic() - inicio_ia) / 60 > MAX_MINUTOS_IA:
-            print(f"Limite de {MAX_MINUTOS_IA:g} min da IA atingido: {len(vagas) - i + 1} vaga(s) ficam para a proxima execucao.")
+        if v.get("passou_filtro") and (time.monotonic() - inicio_ia) / 60 > max_minutos_ia:
+            print(f"Limite de {max_minutos_ia:g} min da IA atingido: {len(vagas) - i + 1} vaga(s) ficam para a proxima execucao.")
             break
         try:
             if not v.get("passou_filtro"):
-                resultado, modelo = resultado_sem_ia_local(v), "regra-local"
+                resultado, modelo = resultado_sem_ia_local(v, regras), "regra-local"
             else:
                 resposta = ia.avaliar([{"role": "system", "content": sistema},
                                        {"role": "user", "content": texto_vaga(v)}])
-                resultado, modelo = calcular(resposta, v), ia.modelo
+                resultado, modelo = calcular(resposta, v, regras), ia.modelo
             resultado.update({
                 "match_avaliado_em": datetime.now(timezone.utc).isoformat(),
                 "match_perfil_versao": versao,
