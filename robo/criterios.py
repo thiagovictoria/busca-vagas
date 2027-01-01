@@ -22,6 +22,17 @@ EXIGIDAS_MATCH = (
 )
 
 
+# Chaves que a fase 1 (coleta e filtros antes da IA) precisa.
+EXIGIDAS_FASE1 = (
+    "cargos.busca", "cargos.peneira", "cargos.barrados", "local.cidades", "estudo.temas", "estudo.sinais_palavras",
+    "estudo.sinais_raizes", "repetidas.janela_dias", "coleta.janela_horas", "coleta.tipos_contrato_gupy",
+)
+# Listas que nunca podem vir vazias (lista vazia = cerebro com problema; cairia em "nenhum cargo barrado").
+LISTAS_NAO_VAZIAS = ("cargos.busca", "cargos.peneira", "cargos.barrados", "local.cidades", "estudo.temas",
+                     "estudo.sinais_palavras", "estudo.sinais_raizes", "cargos.alvo", "cargos.senioridade",
+                     "contrato.aceitos")
+
+
 class CriteriosIndisponiveis(RuntimeError):
     """Nem o cerebro nem a ultima copia guardada responderam."""
 
@@ -71,6 +82,16 @@ def _validar_criterios(c, exigidas):
         raise ValueError(f"faltam criterios: {', '.join(faltando)}")
     if "match.pesos" in exigidas and sum(c["match.pesos"].values()) != 100:
         raise ValueError("os pesos de match.pesos nao somam 100")
+    for k in LISTAS_NAO_VAZIAS:
+        if k in exigidas and (not isinstance(c[k], list) or not c[k]):
+            raise ValueError(f"{k} esta vazio ou nao e uma lista")
+    if "local.cidades" in exigidas and any(not isinstance(x, list) or len(x) != 4 for x in c["local.cidades"]):
+        raise ValueError("local.cidades: cada cidade precisa de 4 campos (cidade, UF, estado, nome sem acento)")
+    if "estudo.temas" in exigidas and any(not isinstance(t, list) or len(t) != 2 or not t[1] for t in c["estudo.temas"]):
+        raise ValueError("estudo.temas: cada tema precisa de [nome, [termos]]")
+    for k in ("cargos.busca", "cargos.peneira", "cargos.barrados"):
+        if k in exigidas and any(not isinstance(x, str) or not x.strip() for x in c[k]):
+            raise ValueError(f"{k} tem termo vazio")
 
 
 def carregar(banco, exigidas=EXIGIDAS_MATCH):
@@ -78,6 +99,36 @@ def carregar(banco, exigidas=EXIGIDAS_MATCH):
     def buscar():
         return {r["chave"]: r["valor"] for r in _rpc(banco, "cerebro_criterios")}
     return _com_copia(banco, CACHE_CRITERIOS, buscar, lambda c: _validar_criterios(c, exigidas))
+
+
+def carregar_fase1(banco):
+    """-> (dict chave -> valor, origem) com as listas da fase 1."""
+    return carregar(banco, EXIGIDAS_FASE1)
+
+
+def diferencas_fase1(c, codigo):
+    """Compara as listas da fase 1 do cerebro (c) com as do codigo. -> lista de textos curtos; vazia = iguais.
+    codigo: dict com as mesmas chaves (busca, peneira, barrados, cidades, temas, sinais_palavras, sinais_raizes, contratos)."""
+    dif = []
+
+    def conjunto(nome, a, b):
+        a, b = set(a), set(b)
+        if a != b:
+            so_cerebro, so_codigo = sorted(a - b)[:5], sorted(b - a)[:5]
+            dif.append(f"{nome}: so no cerebro {so_cerebro} | so no codigo {so_codigo}")
+
+    def ordenada(nome, a, b):
+        if a != b:
+            dif.append(f"{nome}: ordem ou conteudo diferentes")
+    conjunto("termos de busca", c["cargos.busca"], codigo["busca"])
+    conjunto("peneira de titulo", c["cargos.peneira"], codigo["peneira"])
+    conjunto("cargos barrados", c["cargos.barrados"], codigo["barrados"])
+    conjunto("sinais de foco (palavras)", c["estudo.sinais_palavras"], codigo["sinais_palavras"])
+    conjunto("sinais de foco (raizes)", c["estudo.sinais_raizes"], codigo["sinais_raizes"])
+    ordenada("cidades", [list(x) for x in c["local.cidades"]], [list(x) for x in codigo["cidades"]])
+    ordenada("temas de estudo", [[n, list(t)] for n, t in c["estudo.temas"]], [[n, list(t)] for n, t in codigo["temas"]])
+    ordenada("tipos de contrato da Gupy", [k for k, _ in c["coleta.tipos_contrato_gupy"]], list(codigo["contratos"]))
+    return dif
 
 
 def perfil_do_cerebro(banco):

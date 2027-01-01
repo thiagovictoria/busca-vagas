@@ -85,7 +85,7 @@ TIPOS_CONTRATO = "vacancy_type_effective,vacancy_legal_entity"  # CLT + PJ
 
 # Filtro "Cargo fora do perfil": palavra inteira no TITULO (sem acento/maiuscula). Vale para todas as
 # plataformas; a vaga fica gravada como eliminada (sem IA), com o termo que a barrou.
-CARGO_FORA = ["lead", "tech lead", "qa", "arquiteto", "arquiteta", "arquiteto(a)", "architect", "java",
+CARGO_FORA = ["auditor", "auditora", "lead", "tech lead", "qa", "arquiteto", "arquiteta", "arquiteto(a)", "architect", "java",
               "javascript", ".net", "pcd", "pcds", "pessoa com deficiencia", "pessoas com deficiencia",
               # nivel abaixo do perfil
               "assistente", "auxiliar", "estagio", "estagiario", "estagiaria", "aprendiz",
@@ -210,6 +210,45 @@ ESTUDO_TEMAS = [
 # sinais do foco: se o titulo tem algum, a vaga fica no garimpo (palavras inteiras; raizes por trecho)
 SINAIS_FOCO_PALAVRAS = ["analista", "analyst", "bi", "power bi", "business intelligence", "fp&a", "pricing"]
 SINAIS_FOCO_RAIZES = ["financeir", "financial", "economi", "planejamento", "planning"]
+
+
+# ---------------------------------------------------------------------------------------------------
+# MODO SOMBRA (fase 1): as listas acima ainda sao as que decidem. A cada execucao, confere se sao iguais as do
+# cerebro (tabela criterios) e AVISA no Telegram se houver diferenca. Depois de 1 dia sem aviso, a fonte passa
+# a ser o cerebro e as listas saem do codigo. Desligar a conferencia: FASE1_SOMBRA=0.
+# ---------------------------------------------------------------------------------------------------
+def _conferir_fase1_com_cerebro():
+    if os.environ.get("FASE1_SOMBRA", "1") == "0" or not os.environ.get("SUPABASE_URL"):
+        return
+    try:
+        import criterios
+        from alertas import alertar
+        import termos as _t
+        banco = Supabase()
+        try:
+            c, _ = criterios.carregar_fase1(banco)
+        except criterios.CriteriosIndisponiveis as e:
+            print(f"SOMBRA: cerebro e copia indisponiveis ({e}); a coleta segue pelas listas do codigo.", flush=True)
+            alertar("fase1_sombra_fora", "⚠️ Garimpo (modo sombra): nao consegui ler as listas da fase 1 no cerebro nem a "
+                    "copia guardada. A coleta segue normal, pelo codigo.", horas=24)
+            return
+        dif = criterios.diferencas_fase1(c, {
+            "busca": _t.TERMOS_BUSCA, "peneira": _t.TERMOS_TITULO, "barrados": CARGO_FORA, "cidades": CIDADES_ALVO,
+            "temas": ESTUDO_TEMAS, "sinais_palavras": SINAIS_FOCO_PALAVRAS, "sinais_raizes": SINAIS_FOCO_RAIZES,
+            "contratos": TIPOS_CONTRATO.split(",")})
+        if dif:
+            print("SOMBRA: listas do codigo DIFERENTES das do cerebro:\n  " + "\n  ".join(dif), flush=True)
+            alertar("fase1_sombra_diferenca", "⚠️ Garimpo (modo sombra): as listas da fase 1 no codigo e no cerebro estao "
+                    "diferentes. A coleta segue pelo codigo.\n" + "\n".join(dif)[:600], horas=24)
+        else:
+            print("SOMBRA: listas da fase 1 iguais as do cerebro.", flush=True)
+            resolver("fase1_sombra_diferenca", "Garimpo (modo sombra): as listas da fase 1 voltaram a ficar iguais.")
+            resolver("fase1_sombra_fora", "Garimpo (modo sombra): o cerebro voltou a responder.")
+    except Exception as e:  # a conferencia nunca derruba a coleta
+        print(f"SOMBRA: conferencia falhou (segue sem ela): {e}", flush=True)
+
+
+_conferir_fase1_com_cerebro()
 
 
 def _titulo_normalizado(titulo):
