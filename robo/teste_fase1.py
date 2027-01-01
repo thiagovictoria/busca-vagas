@@ -59,7 +59,7 @@ igualdades = {
     "busca (termos digitados)": list(termos.TERMOS_BUSCA) == list(c["cargos.busca"]),
     "cidades (ordem e campos)": [list(x) for x in cv.CIDADES_ALVO] == [list(x) for x in c["local.cidades"]],
     "janela de repetidas": c["repetidas.janela_dias"] == __import__("repetidas").JANELA_DIAS,
-    "tipos de contrato Gupy": cv.TIPOS_CONTRATO == ",".join(c["coleta.tipos_contrato_gupy"]),
+    "tipos de contrato Gupy": cv.TIPOS_CONTRATO == ",".join(k for k, _ in c["coleta.tipos_contrato_gupy"]),
 }
 print("\nItens comparados direto:")
 for nome, ok in igualdades.items():
