@@ -106,6 +106,31 @@ def carregar_fase1(banco):
     return carregar(banco, EXIGIDAS_FASE1)
 
 
+def diferencas_fase1(c, codigo):
+    """Compara as listas da fase 1 do cerebro (c) com as do codigo. -> lista de textos curtos; vazia = iguais.
+    codigo: dict com as mesmas chaves (busca, peneira, barrados, cidades, temas, sinais_palavras, sinais_raizes, contratos)."""
+    dif = []
+
+    def conjunto(nome, a, b):
+        a, b = set(a), set(b)
+        if a != b:
+            so_cerebro, so_codigo = sorted(a - b)[:5], sorted(b - a)[:5]
+            dif.append(f"{nome}: so no cerebro {so_cerebro} | so no codigo {so_codigo}")
+
+    def ordenada(nome, a, b):
+        if a != b:
+            dif.append(f"{nome}: ordem ou conteudo diferentes")
+    conjunto("termos de busca", c["cargos.busca"], codigo["busca"])
+    conjunto("peneira de titulo", c["cargos.peneira"], codigo["peneira"])
+    conjunto("cargos barrados", c["cargos.barrados"], codigo["barrados"])
+    conjunto("sinais de foco (palavras)", c["estudo.sinais_palavras"], codigo["sinais_palavras"])
+    conjunto("sinais de foco (raizes)", c["estudo.sinais_raizes"], codigo["sinais_raizes"])
+    ordenada("cidades", [list(x) for x in c["local.cidades"]], [list(x) for x in codigo["cidades"]])
+    ordenada("temas de estudo", [[n, list(t)] for n, t in c["estudo.temas"]], [[n, list(t)] for n, t in codigo["temas"]])
+    ordenada("tipos de contrato da Gupy", [k for k, _ in c["coleta.tipos_contrato_gupy"]], list(codigo["contratos"]))
+    return dif
+
+
 def perfil_do_cerebro(banco):
     """-> (texto de quem e o candidato, origem). Montado pela funcao cerebro_perfil_match."""
     def buscar():
