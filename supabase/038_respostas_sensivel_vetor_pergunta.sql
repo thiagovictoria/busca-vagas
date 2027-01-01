@@ -1,0 +1,8 @@
+-- Respostas prontas: marca "sensivel" e vetor so da PERGUNTA. Ja aplicado (migrations
+-- cerebro_respostas_sensivel_e_vetor_so_pergunta e cerebro_resposta_registrar_com_sensivel).
+-- 1) cerebro.respostas_prontas.sensivel boolean not null default true (na duvida, sensivel).
+--    As 9 respostas com dado pessoal (documento, endereco, filiacao, diversidade) foram marcadas.
+-- 2) public.cerebro_pendentes(): em respostas_prontas devolve so "Pergunta: ..." e ignora as sensiveis.
+--    public.cerebro_conteudo() NAO mudou (o Muse precisa da resposta para preencher formularios).
+-- 3) public.cerebro_resposta_registrar(pergunta, resposta, escopo, sensivel default true), so service_role.
+-- 4) Apagados os 9 vetores (e a copia do texto) das respostas sensiveis em cerebro.embeddings.
