@@ -1,5 +1,5 @@
 """
-Match com IA: da uma nota de 0 a 100 para cada vaga, comparando com perfil/perfil.md.
+Match com IA: da uma nota de 0 a 100 para cada vaga. O candidato vem do cerebro (Supabase, schema cerebro); as regras (preferencias, ingles, vagas que nao interessam) vem de perfil/perfil.md.
 
 Quais vagas: todas as que AINDA NAO foram avaliadas (match_avaliado_em vazio), abertas ou ja
 encerradas. Cada vaga e avaliada UMA unica vez: mudar o perfil ou os criterios vale so para as
@@ -204,9 +204,9 @@ def perfil_do_cerebro(banco):
 
 def perfil_para_match(banco):
     """-> (texto, numero, origem). origem 'cerebro' (regras do md + cerebro) ou 'md' (arquivo inteiro).
-    Padrao: arquivo inteiro (md). Para usar o cerebro: variavel PERFIL_FONTE=cerebro."""
+    Padrao: cerebro (regras do md + cerebro; se falhar, md inteiro). Para forcar o arquivo inteiro: variavel PERFIL_FONTE=md."""
     md, numero = ler_perfil()
-    if os.environ.get("PERFIL_FONTE", "md").lower() != "md":
+    if os.environ.get("PERFIL_FONTE", "cerebro").lower() != "md":
         cb = perfil_do_cerebro(banco)
         if cb:
             return regras_do_perfil_md(md) + "\n" + cb + "\n", numero, "cerebro"

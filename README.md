@@ -8,7 +8,7 @@ busca-vagas/
 │   ├── coletar_vagas.py          coleta (roda no GitHub Actions)
 │   ├── banco.py                  acesso ao Supabase e conversoes
 │   └── match.py                  nota de match (0-100) com IA (Gemini)
-├── perfil/perfil.md              perfil usado pela IA (ao editar, aumente "Versao do perfil")
+├── perfil/perfil.md              regras do match (preferencias, ingles, vagas que nao interessam); quem voce e vem do cerebro (Supabase)
 ├── supabase/                     SQL: tabelas, despertador e colunas do match
 ├── .github/workflows/gupy-coleta.yml      coleta Gupy + nota da IA (despertador do Supabase)
 ├── .github/workflows/linkedin-coleta.yml  coleta LinkedIn (despertador do Supabase, em paralelo)
