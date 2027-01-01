@@ -106,7 +106,7 @@ CARGO_FORA = ["lead", "tech lead", "qa", "arquiteto", "arquiteta", "arquiteto(a)
               "analista comercial / vendas", "analista comercial - vendas", "analista comercial | vendas",
               "analista de atendimento vendas",
               # financeiro operacional / contabil / fiscal
-              "contas a receber", "contas a pagar", "cobranca", "faturamento", "tesouraria", "credito e cobranca",
+              "faturamento", "credito e cobranca",
               "contabil", "contabilidade", "fiscal",
               # comercial / gestao
               "executivo", "executiva", "representante", "gerente",
@@ -151,7 +151,6 @@ CARGO_FORA = ["lead", "tech lead", "qa", "arquiteto", "arquiteta", "arquiteto(a)
               "consultor tecnico", "consultora tecnica", "consultor(a) tecnico(a)",
               # vendas de balcao/campo ("analista comercial" e "planejamento comercial" continuam passando)
               "promotor de vendas", "promotora de vendas", "promotor(a) de vendas",
-              "consultor de vendas", "consultora de vendas", "consultor(a) de vendas",
               "vendedor", "vendedora", "vendedor(a)",
               "representante de vendas", "executivo de vendas", "executiva de vendas"]
 _CARGO_FORA_RE = [(t, re.compile(r"(?<![a-z0-9])" + re.escape(t) + r"(?![a-z0-9])")) for t in
